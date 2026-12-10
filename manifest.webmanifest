@@ -1,0 +1,19 @@
+{
+  "name": "Pádel Pro — Gestor de Torneos",
+  "short_name": "Pádel Pro",
+  "description": "Organizador de torneos de pádel Americano Individual y Duplas con Zonas y Llaves.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#091929",
+  "theme_color": "#091929",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

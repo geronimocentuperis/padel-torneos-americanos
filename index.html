@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#091929">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
     <title>Gestor de Pádel - Americano Individual y Torneo de Duplas</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,6 +68,9 @@
                         <span id="save-indicator" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                             <i class="fa-solid fa-cloud-check mr-1"></i>Guardado
                         </span>
+                        <span id="offline-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <i class="fa-solid fa-wifi mr-1"></i>Sin conexión
+                        </span>
                     </div>
                     <p id="header-subtitle" class="text-xs text-slate-400 font-medium mt-0.5">Americano Individual y Torneo de Duplas con Zonas y Llaves</p>
                 </div>
@@ -72,6 +78,18 @@
 
             <!-- Controles globales -->
             <div id="header-actions" class="hidden flex flex-wrap items-center gap-2">
+                <button id="btn-toggle-timer" onclick="toggleTimerBar()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition active:scale-95" title="Temporizador de ronda">
+                    <i class="fa-solid fa-stopwatch text-sky-400"></i>
+                    <span class="hidden md:inline">Timer</span>
+                </button>
+                <button onclick="enterTvMode()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition active:scale-95" title="Vista TV / Proyector">
+                    <i class="fa-solid fa-tv text-indigo-300"></i>
+                    <span class="hidden md:inline">Modo TV</span>
+                </button>
+                <button onclick="openHistoryModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition active:scale-95" title="Historial de torneos">
+                    <i class="fa-solid fa-clock-rotate-left text-sky-300"></i>
+                    <span class="hidden md:inline">Historial</span>
+                </button>
                 <button onclick="openBackupModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition active:scale-95" title="Copiar o restaurar respaldo">
                     <i class="fa-solid fa-shield-halved text-amber-300"></i>
                     <span class="hidden sm:inline">Respaldo</span>
@@ -94,6 +112,38 @@
 
     <!-- Contenedor Principal -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- Barra de Temporizador de Ronda -->
+        <div id="round-timer-bar" class="hidden mb-5 bg-padel-card border border-sky-500/40 rounded-2xl p-3.5 sm:p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-300 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-stopwatch"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Temporizador de Ronda</div>
+                    <div id="timer-display" class="font-mono font-black text-2xl sm:text-3xl tracking-tight text-padel-accent">15:00</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1 bg-padel-dark p-1 rounded-xl border border-slate-700">
+                    <button type="button" onclick="setTimerMinutes(10)" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">10m</button>
+                    <button type="button" onclick="setTimerMinutes(15)" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">15m</button>
+                    <button type="button" onclick="setTimerMinutes(20)" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">20m</button>
+                    <button type="button" onclick="setTimerMinutes(25)" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">25m</button>
+                    <input type="number" id="timer-custom-minutes" min="1" max="120" value="15" onchange="setCustomTimerMinutes()" class="w-12 px-1.5 py-1 rounded-lg bg-padel-card border border-slate-600 text-center text-xs font-bold text-white outline-none" title="Minutos personalizados" />
+                </div>
+                <button type="button" id="timer-start-pause-btn" onclick="toggleTimerRunning()" class="px-3.5 py-2 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-play"></i> Iniciar
+                </button>
+                <button type="button" onclick="resetTimer()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold cursor-pointer">
+                    Reiniciar
+                </button>
+                <button type="button" onclick="toggleTimerBar()" class="px-2.5 py-2 rounded-xl text-slate-400 hover:text-white text-xs cursor-pointer" title="Ocultar temporizador">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
 
         <!-- ========================================================= -->
         <!-- VISTA 1: INICIO / CONFIGURACIÓN (INDIVIDUAL O DUPLAS)     -->
@@ -143,6 +193,9 @@
                             </p>
                         </div>
                         <div class="flex flex-wrap gap-2 shrink-0">
+                            <button type="button" onclick="openHistoryModal()" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-xs font-semibold text-sky-300 flex items-center gap-1.5 transition cursor-pointer">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+                            </button>
                             <button type="button" onclick="openBackupModal()" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 flex items-center gap-1.5 transition cursor-pointer">
                                 <i class="fa-solid fa-file-import"></i> Restaurar
                             </button>
@@ -155,7 +208,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="p-4 rounded-2xl bg-padel-dark/80 border border-slate-700/80 flex flex-col justify-between gap-3">
                             <div>
                                 <label class="text-xs font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
@@ -184,6 +237,23 @@
                                 <button type="button" id="ind-btn-courts-3" onclick="setIndCourtCount(3)" class="py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700">3 Canchas</button>
                             </div>
                         </div>
+
+                        <div class="p-4 rounded-2xl bg-padel-dark/80 border border-slate-700/80 flex flex-col justify-between gap-3">
+                            <div>
+                                <label class="text-xs font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-bullseye text-amber-300"></i> Puntos por Partido
+                                </label>
+                                <p id="ind-points-summary" class="text-xs text-slate-400 mt-1">Autocompleta el rival sumando 20 puntos</p>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" id="ind-btn-pts-16" onclick="setIndPointsTarget(16)" class="py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700">16</button>
+                                <button type="button" id="ind-btn-pts-20" onclick="setIndPointsTarget(20)" class="py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent">20</button>
+                                <button type="button" id="ind-btn-pts-21" onclick="setIndPointsTarget(21)" class="py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700">21</button>
+                                <button type="button" id="ind-btn-pts-24" onclick="setIndPointsTarget(24)" class="py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700">24</button>
+                                <button type="button" id="ind-btn-pts-32" onclick="setIndPointsTarget(32)" class="py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700">32</button>
+                                <button type="button" id="ind-btn-pts-0" onclick="setIndPointsTarget(0)" class="py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700">Libre</button>
+                            </div>
+                        </div>
                     </div>
 
                     <form id="ind-players-form" onsubmit="handleStartIndividualTournament(event)">
@@ -197,7 +267,7 @@
                         <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-slate-700/70">
                             <span class="text-xs text-slate-400 flex items-center gap-2">
                                 <i class="fa-solid fa-bolt text-padel-accent"></i>
-                                Autocompletado a 20 puntos con confirmación explícita y tabla ocultable.
+                                <span id="ind-setup-footer-hint">Autocompletado a 20 puntos con confirmación explícita y tabla ocultable.</span>
                             </span>
                             <button type="submit" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark font-extrabold text-sm sm:text-base shadow-lg transition cursor-pointer flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-dice"></i>
@@ -217,6 +287,9 @@
                             </p>
                         </div>
                         <div class="flex flex-wrap gap-2 shrink-0">
+                            <button type="button" onclick="openHistoryModal()" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-xs font-semibold text-sky-300 flex items-center gap-1.5 transition cursor-pointer">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+                            </button>
                             <button type="button" onclick="openBackupModal()" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 flex items-center gap-1.5 transition cursor-pointer">
                                 <i class="fa-solid fa-file-import"></i> Restaurar
                             </button>
@@ -372,7 +445,11 @@
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="openIndPlayersModal()" class="px-3 py-2 rounded-xl bg-padel-dark hover:bg-slate-800 border border-slate-700 text-sky-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer" title="Editar nombres o reemplazar jugador">
+                        <i class="fa-solid fa-user-pen"></i>
+                        <span>Jugadores</span>
+                    </button>
                     <button type="button" onclick="toggleIndStandingsVisibility()" id="ind-toggle-standings-btn" class="px-3 py-2 rounded-xl bg-padel-dark hover:bg-slate-800 border border-slate-700 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
                         <i id="ind-toggle-standings-icon" class="fa-solid fa-eye-slash"></i>
                         <span id="ind-toggle-standings-text">Ocultar Tabla</span>
@@ -392,9 +469,12 @@
                                 <span class="w-2.5 h-2.5 rounded-full bg-padel-accent animate-pulse"></span>
                                 <h2 class="font-extrabold text-base sm:text-lg text-white">En Cancha Ahora</h2>
                             </div>
-                            <span class="text-[11px] font-semibold text-slate-300 bg-padel-dark px-2.5 py-1 rounded-lg border border-slate-700">
-                                Autocompleta a 20 • Confirmá para rotar
-                            </span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div id="ind-live-courts-selector" class="flex items-center bg-padel-dark p-0.5 rounded-lg border border-slate-700"></div>
+                                <span id="ind-courts-score-badge" class="text-[11px] font-semibold text-slate-300 bg-padel-dark px-2.5 py-1 rounded-lg border border-slate-700">
+                                    Autocompleta a 20 • Confirmá para rotar
+                                </span>
+                            </div>
                         </div>
                         <div id="ind-active-courts-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
                         <div id="ind-waiting-players-box" class="p-3.5 rounded-xl bg-padel-dark/90 border border-slate-700/80">
@@ -610,22 +690,121 @@
             </div>
 
             <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-300 uppercase">1. Copiar código del torneo actual</label>
+                <label class="text-xs font-bold text-slate-300 uppercase">1. Exportar torneo actual</label>
                 <div class="flex gap-2">
                     <input type="text" id="backup-export-text" readonly class="flex-1 px-3 py-2 rounded-xl bg-padel-dark border border-slate-700 text-xs text-slate-300 font-mono" />
-                    <button type="button" onclick="copyBackupCode()" class="px-4 py-2 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold shrink-0 cursor-pointer">
+                    <button type="button" onclick="copyBackupCode()" class="px-3.5 py-2 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold shrink-0 cursor-pointer">
                         Copiar
+                    </button>
+                    <button type="button" onclick="downloadBackupJson()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold shrink-0 cursor-pointer flex items-center gap-1.5" title="Descargar archivo .json">
+                        <i class="fa-solid fa-download text-padel-accent"></i> .json
                     </button>
                 </div>
             </div>
 
-            <div class="space-y-2 pt-2 border-t border-slate-700/70">
-                <label class="text-xs font-bold text-slate-300 uppercase">2. Restaurar desde código</label>
+            <div class="space-y-2.5 pt-2 border-t border-slate-700/70">
+                <label class="text-xs font-bold text-slate-300 uppercase">2. Restaurar desde código o archivo .json</label>
                 <textarea id="backup-import-text" rows="3" placeholder="Pegá acá el código..." class="w-full p-3 rounded-xl bg-padel-dark border border-slate-600 focus:border-padel-accent text-xs text-white font-mono outline-none"></textarea>
-                <button type="button" onclick="importBackupCode()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition cursor-pointer">
-                    Restaurar Torneo
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button type="button" onclick="importBackupCode()" class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition cursor-pointer">
+                        Restaurar desde código
+                    </button>
+                    <label class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold text-center transition cursor-pointer flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-arrow-up text-amber-300"></i>
+                        <span>Subir archivo .json</span>
+                        <input type="file" id="backup-import-file" accept=".json,application/json" onchange="handleBackupFileSelect(event)" class="hidden" />
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: EDITAR JUGADORES EN AMERICANO EN CURSO             -->
+    <!-- ========================================================= -->
+    <div id="ind-players-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center">
+                        <i class="fa-solid fa-user-pen"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Editar / Reemplazar Jugadores</h3>
+                        <p class="text-xs text-slate-400">Corregí nombres o reemplazá un lesionado sin perder los partidos.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeIndPlayersModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
+
+            <form onsubmit="saveIndPlayersNames(event)" class="space-y-4">
+                <div id="ind-edit-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1"></div>
+
+                <div id="ind-edit-players-error" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span id="ind-edit-players-error-text"></span>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-700/70">
+                    <button type="button" onclick="closeIndPlayersModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold cursor-pointer">
+                        Guardar cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL DE HISTORIAL DE TORNEOS                             -->
+    <!-- ========================================================= -->
+    <div id="history-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Historial de Torneos</h3>
+                        <p class="text-xs text-slate-400">Consultá, exportá o retomá torneos guardados en este dispositivo.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeHistoryModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex justify-end">
+                <button type="button" id="btn-save-history-now" onclick="saveCurrentToHistoryNow()" class="hidden px-3.5 py-2 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-bookmark"></i> Guardar torneo actual
+                </button>
+            </div>
+
+            <div id="history-list-container" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY MODO TV / PROYECTOR                               -->
+    <!-- ========================================================= -->
+    <div id="tv-mode-overlay" class="hidden fixed inset-0 z-50 court-pattern overflow-y-auto p-4 sm:p-8">
+        <div class="max-w-7xl mx-auto space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+                <div>
+                    <h2 id="tv-title" class="text-2xl sm:text-3xl font-black text-white tracking-tight"></h2>
+                    <p id="tv-subtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="tv-timer-pill" class="hidden px-4 py-2 rounded-xl bg-padel-card border border-sky-500/40 font-mono font-black text-lg text-padel-accent"></span>
+                    <button type="button" onclick="exitTvMode()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-compress"></i> Salir Modo TV
+                    </button>
+                </div>
+            </div>
+            <div id="tv-body"></div>
         </div>
     </div>
 
@@ -701,2453 +880,11 @@
     <!-- ========================================================= -->
     <!-- JAVASCRIPT UNIFICADO: INDIVIDUAL + DUPLAS (8, 10, 12, 16) -->
     <!-- ========================================================= -->
-    <script>
-        document.addEventListener('wheel', (e) => {
-            if (document.activeElement && document.activeElement.type === 'number') {
-                e.preventDefault();
-            }
-        }, { passive: false });
-
-        const STORAGE_KEY = 'padel_unified_ind_dbl_v4';
-        let indEditingMatchId = null;
-        let indScoreDrafts = {};
-
-        let state = {
-            activeMode: 'individual',
-            ind: {
-                started: false,
-                playerCount: 12,
-                courtCount: 2,
-                players: Array(12).fill(''),
-                matches: [],
-                playerFilter: 'ALL',
-                mobileTab: 'matches',
-                standingsHidden: false
-            },
-            dbl: {
-                started: false,
-                pairsCount: 16,
-                zonesCount: 4,
-                qualRule: 'TOP2_EACH4_QF',
-                setsMode: '1_SET',
-                gamesTarget: 6,
-                tbAt: '6-6',
-                tbRule: 'SUDDEN_7',
-                ptsWin: 3,
-                ptsDraw: 1,
-                ptsLoss: 0,
-                pairs: Array(16).fill(''),
-                zones: [],
-                knockout: {
-                    qf: [],
-                    sf: [],
-                    f: []
-                },
-                activeTab: 'zones'
-            }
-        };
-
-        window.addEventListener('beforeunload', (e) => {
-            const isIndActive = state.ind.started && state.ind.matches.some(m => m.status !== 'DONE');
-            const isDblActive = state.dbl.started && (!isAllZoneMatchesDone() || !isFinalDone());
-            if (isIndActive || isDblActive) {
-                e.preventDefault();
-                e.returnValue = '';
-            }
-        });
-
-// ===== PERSISTENCIA LOCAL =====
-function applyParsedState(parsed) {
-    state = {
-        ...state,
-        ...parsed,
-        ind: { ...state.ind, ...(parsed.ind || {}) },
-        dbl: {
-            ...state.dbl,
-            ...(parsed.dbl || {}),
-            knockout: { ...state.dbl.knockout, ...((parsed.dbl && parsed.dbl.knockout) || {}) }
-        }
-    };
-}
-
-function saveState() {
-    const serialized = JSON.stringify(state);
-    try { localStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
-    try { sessionStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
-    try { window.name = 'PADEL_UNIFIED:' + serialized; } catch (e) {}
-    const badge = document.getElementById('save-indicator');
-    if (badge) badge.classList.remove('hidden');
-}
-
-function loadState() {
-    let raw = null;
-    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) {}
-    if (!raw) {
-        try { raw = sessionStorage.getItem(STORAGE_KEY); } catch (e) {}
-    }
-    if (!raw && typeof window.name === 'string' && window.name.startsWith('PADEL_UNIFIED:')) {
-        raw = window.name.replace('PADEL_UNIFIED:', '');
-    }
-    if (raw) {
-        try {
-            const parsed = JSON.parse(raw);
-            if (parsed) applyParsedState(parsed);
-        } catch (e) {}
-    }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    loadState();
-    selectTournamentMode(state.activeMode || 'individual', false);
-    updateIndConfigUI();
-    renderIndPlayerInputs();
-    updateDblConfigUI();
-    renderDblPairsInputs();
-
-    if (state.activeMode === 'doubles' && state.dbl.started) {
-        showDoublesView();
-    } else if (state.activeMode === 'individual' && state.ind.started) {
-        fillIndFreeCourts();
-        showIndividualView();
-    } else {
-        showSetupView();
-    }
-});
-
-        function selectTournamentMode(mode, shouldSave = true) {
-            state.activeMode = mode;
-            if (shouldSave) saveState();
-
-            const btnInd = document.getElementById('mode-btn-individual');
-            const btnDbl = document.getElementById('mode-btn-doubles');
-            const descInd = document.getElementById('mode-desc-individual');
-            const descDbl = document.getElementById('mode-desc-doubles');
-            const indPanel = document.getElementById('individual-setup-panel');
-            const dblPanel = document.getElementById('doubles-setup-panel');
-
-            if (mode === 'individual') {
-                btnInd.className = 'p-4 rounded-2xl border text-left transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent shadow-lg';
-                btnDbl.className = 'p-4 rounded-2xl border text-left transition cursor-pointer bg-padel-dark/80 text-slate-200 border-slate-700 hover:border-slate-500';
-                descInd.className = 'text-xs mt-1.5 font-medium opacity-90';
-                descDbl.className = 'text-xs mt-1.5 text-slate-400';
-                indPanel.classList.remove('hidden');
-                dblPanel.classList.add('hidden');
-            } else {
-                btnDbl.className = 'p-4 rounded-2xl border text-left transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent shadow-lg';
-                btnInd.className = 'p-4 rounded-2xl border text-left transition cursor-pointer bg-padel-dark/80 text-slate-200 border-slate-700 hover:border-slate-500';
-                descDbl.className = 'text-xs mt-1.5 font-medium opacity-90';
-                descInd.className = 'text-xs mt-1.5 text-slate-400';
-                dblPanel.classList.remove('hidden');
-                indPanel.classList.add('hidden');
-                updateDblConfigUI();
-                renderDblPairsInputs();
-            }
-        }
-
-        function showSetupView() {
-            document.getElementById('setup-view').classList.remove('hidden');
-            document.getElementById('individual-view').classList.add('hidden');
-            document.getElementById('doubles-view').classList.add('hidden');
-            document.getElementById('header-actions').classList.add('hidden');
-            document.getElementById('header-title').innerHTML = 'PÁDEL <span class="text-padel-accent">PRO</span>';
-            document.getElementById('header-subtitle').textContent = 'Americano Individual y Torneo de Duplas con Zonas y Llaves';
-        }
-
-        // =========================================================
-        // MÓDULO 1: TORNEO INDIVIDUAL (SUMA DE 20 + CONFIRMACIÓN)
-        // =========================================================
-        function getIndMaxCourts(n) { return Math.min(3, Math.floor(n / 4)); }
-        function getIndActiveCourtLimit() { return Math.max(1, Math.min(state.ind.courtCount || 2, getIndMaxCourts(state.ind.players.length))); }
-
-        function setIndPlayerCount(newCount) {
-            if (![6, 8, 10, 12].includes(newCount)) return;
-            const current = [];
-            for (let i = 0; i < state.ind.playerCount; i++) {
-                const el = document.getElementById(`ind-player-input-${i}`);
-                current[i] = el ? el.value : (state.ind.players[i] || '');
-            }
-            const nextPlayers = Array(newCount).fill('');
-            for (let i = 0; i < newCount; i++) nextPlayers[i] = current[i] !== undefined ? current[i] : (state.ind.players[i] || '');
-            state.ind.playerCount = newCount;
-            state.ind.players = nextPlayers;
-            const maxC = getIndMaxCourts(newCount);
-            if (state.ind.courtCount > maxC) state.ind.courtCount = maxC;
-            document.getElementById('ind-setup-error').classList.add('hidden');
-            updateIndConfigUI();
-            renderIndPlayerInputs();
-        }
-
-        function setIndCourtCount(newCourts) {
-            const maxC = getIndMaxCourts(state.ind.playerCount);
-            if (newCourts < 1 || newCourts > maxC) return;
-            state.ind.courtCount = newCourts;
-            updateIndConfigUI();
-        }
-
-        function updateIndConfigUI() {
-            const count = state.ind.playerCount;
-            const maxC = getIndMaxCourts(count);
-            if (state.ind.courtCount > maxC) state.ind.courtCount = maxC;
-            const courts = state.ind.courtCount;
-
-            [6, 8, 10, 12].forEach(c => {
-                const btn = document.getElementById(`ind-btn-count-${c}`);
-                if (!btn) return;
-                btn.className = c === count
-                    ? 'py-2.5 rounded-xl font-extrabold text-sm border transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent shadow-md'
-                    : 'py-2.5 rounded-xl font-extrabold text-sm border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700';
-            });
-
-            [1, 2, 3].forEach(c => {
-                const btn = document.getElementById(`ind-btn-courts-${c}`);
-                if (!btn) return;
-                if (c > maxC) {
-                    btn.disabled = true;
-                    btn.className = 'py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border bg-padel-dark/40 text-slate-600 border-slate-800 cursor-not-allowed opacity-50';
-                } else if (c === courts) {
-                    btn.disabled = false;
-                    btn.className = 'py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent shadow-md';
-                } else {
-                    btn.disabled = false;
-                    btn.className = 'py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700';
-                }
-            });
-
-            const matchTotals = { 6: 15, 8: 28, 10: 23, 12: 33 };
-            const perPlayer = { 6: '10 partidos', 8: '7 partidos', 10: '9-10 partidos', 12: '11 partidos' };
-            document.getElementById('ind-setup-title').textContent = `Inscripción de los ${count} Jugadores`;
-            document.getElementById('ind-setup-subtitle').textContent = `${perPlayer[count]} por jugador a 20 puntos en ${courts} ${courts === 1 ? 'cancha' : 'canchas'}.`;
-            document.getElementById('ind-format-summary').textContent = `${perPlayer[count]} por jugador • ${matchTotals[count]} partidos totales`;
-            document.getElementById('ind-courts-summary').textContent = maxC === 1 ? 'Máximo 1 cancha con 6 jugadores' : `Hasta ${maxC} canchas simultáneas`;
-        }
-
-        function renderIndPlayerInputs() {
-            const grid = document.getElementById('ind-players-grid');
-            grid.innerHTML = '';
-            for (let i = 0; i < state.ind.playerCount; i++) {
-                const div = document.createElement('div');
-                div.className = 'relative flex items-center';
-                div.innerHTML = `
-                    <span class="absolute left-3 w-6 h-6 rounded-lg bg-padel-dark text-padel-accent font-bold text-xs flex items-center justify-center border border-slate-700">${i + 1}</span>
-                    <input type="text" id="ind-player-input-${i}" maxlength="22" placeholder="Jugador ${i + 1}" value="${escapeHtml(state.ind.players[i] || '')}"
-                        class="w-full pl-11 pr-3 py-2.5 rounded-xl bg-padel-dark/90 border border-slate-700 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" required />
-                `;
-                grid.appendChild(div);
-            }
-        }
-
-        function fillIndSampleNames() {
-            const sample = ['Martín', 'Lucas', 'Santi', 'Mateo', 'Nico', 'Fede', 'Tomi', 'Juanma', 'Agus', 'Fran', 'Leo', 'Gonza'];
-            for (let i = 0; i < state.ind.playerCount; i++) {
-                const el = document.getElementById(`ind-player-input-${i}`);
-                if (el) el.value = sample[i];
-            }
-        }
-
-        function clearIndNames() {
-            for (let i = 0; i < state.ind.playerCount; i++) {
-                const el = document.getElementById(`ind-player-input-${i}`);
-                if (el) el.value = '';
-            }
-        }
-
-        function handleStartIndividualTournament(e) {
-            e.preventDefault();
-            const errBox = document.getElementById('ind-setup-error');
-            const errText = document.getElementById('ind-setup-error-text');
-            errBox.classList.add('hidden');
-
-            const count = state.ind.playerCount;
-            const names = [];
-            for (let i = 0; i < count; i++) {
-                const val = document.getElementById(`ind-player-input-${i}`).value.trim();
-                if (!val) {
-                    errText.textContent = `Falta el nombre del Jugador ${i + 1}.`;
-                    errBox.classList.remove('hidden');
-                    return;
-                }
-                names.push(val);
-            }
-            if (new Set(names.map(n => n.toLowerCase())).size !== count) {
-                errText.textContent = 'No puede haber nombres repetidos.';
-                errBox.classList.remove('hidden');
-                return;
-            }
-
-            state.activeMode = 'individual';
-            state.ind = {
-                started: true,
-                playerCount: count,
-                courtCount: Math.min(state.ind.courtCount, getIndMaxCourts(count)),
-                players: shuffleArray(names),
-                matches: buildBalancedMatchPool(count),
-                playerFilter: 'ALL',
-                mobileTab: 'matches',
-                standingsHidden: false
-            };
-            indEditingMatchId = null;
-            indScoreDrafts = {};
-            fillIndFreeCourts();
-            saveState();
-            showIndividualView();
-            showToast('¡Americano individual iniciado!');
-        }
-
-        function buildBalancedMatchPool(numPlayers) {
-            const n = numPlayers;
-            const mod = (x, m) => ((x % m) + m) % m;
-            const roundsOfPairs = [];
-            for (let r = 0; r < n - 1; r++) {
-                const pairs = [[n - 1, r]];
-                for (let k = 1; k < n / 2; k++) pairs.push([mod(r + k, n - 1), mod(r - k, n - 1)]);
-                roundsOfPairs.push(pairs);
-            }
-            const allMatches = [];
-            const opponentCount = Array.from({ length: n }, () => Array(n).fill(0));
-            const registerMatch = (teamA, teamB) => {
-                allMatches.push({
-                    id: `im_${allMatches.length + 1}`,
-                    matchNumber: allMatches.length + 1,
-                    teamA, teamB,
-                    scoreA: null, scoreB: null,
-                    court: null, status: 'PENDING', completedOrder: null
-                });
-                for (const a of teamA) for (const b of teamB) { opponentCount[a][b]++; opponentCount[b][a]++; }
-            };
-            if ((n / 2) % 2 === 0) {
-                for (let r = 0; r < roundsOfPairs.length; r++) {
-                    const best = findBestRoundPairing(roundsOfPairs[r], opponentCount);
-                    for (const [pA, pB] of best) registerMatch(pA, pB);
-                }
-            } else {
-                let pairPool = roundsOfPairs.flat();
-                if (n === 6) pairPool = [...pairPool, ...pairPool];
-                else if (n === 10) pairPool = [...pairPool, pairPool[0]];
-                pairDisjointPairs(pairPool, opponentCount).forEach(m => registerMatch(m.teamA, m.teamB));
-            }
-            return allMatches;
-        }
-
-        function findBestRoundPairing(pairs, opponentCount) {
-            let bestScore = Infinity, bestResult = null;
-            function backtrack(rem, cur) {
-                if (rem.length === 0) {
-                    let s = 0;
-                    for (const [pA, pB] of cur) for (const a of pA) for (const b of pB) s += opponentCount[a][b] ** 2;
-                    if (s < bestScore) { bestScore = s; bestResult = [...cur]; }
-                    return;
-                }
-                const first = rem[0];
-                for (let i = 1; i < rem.length; i++) backtrack(rem.filter((_, idx) => idx !== 0 && idx !== i), [...cur, [first, rem[i]]]);
-            }
-            backtrack(pairs, []);
-            return bestResult;
-        }
-
-        function pairDisjointPairs(pairPool, opponentCount) {
-            const totalTarget = pairPool.length / 2;
-            function solve(rem, acc) {
-                if (rem.length === 0) return acc;
-                let minOpts = Infinity, pivotIdx = 0;
-                for (let i = 0; i < rem.length; i++) {
-                    const [a, b] = rem[i];
-                    let opts = 0;
-                    for (let j = 0; j < rem.length; j++) {
-                        if (i === j) continue;
-                        const [c, d] = rem[j];
-                        if (c !== a && c !== b && d !== a && d !== b) opts++;
-                    }
-                    if (opts < minOpts) { minOpts = opts; pivotIdx = i; }
-                }
-                if (minOpts === 0) return null;
-                const pivot = rem[pivotIdx];
-                const cands = [];
-                for (let j = 0; j < rem.length; j++) {
-                    if (j === pivotIdx) continue;
-                    const cand = rem[j];
-                    if (!cand.includes(pivot[0]) && !cand.includes(pivot[1])) {
-                        let pen = 0;
-                        for (const p1 of pivot) for (const p2 of cand) pen += opponentCount[p1][p2];
-                        cands.push({ idx: j, cand, pen });
-                    }
-                }
-                cands.sort((x, y) => x.pen - y.pen);
-                for (const item of cands) {
-                    const nextRem = rem.filter((_, idx) => idx !== pivotIdx && idx !== item.idx);
-                    for (const p1 of pivot) for (const p2 of item.cand) { opponentCount[p1][p2]++; opponentCount[p2][p1]++; }
-                    acc.push({ teamA: pivot, teamB: item.cand });
-                    const res = solve(nextRem, acc);
-                    if (res && res.length === totalTarget) return res;
-                    acc.pop();
-                    for (const p1 of pivot) for (const p2 of item.cand) { opponentCount[p1][p2]--; opponentCount[p2][p1]--; }
-                }
-                return null;
-            }
-            const res = solve(pairPool, []);
-            if (res) {
-                for (const m of res) for (const p1 of m.teamA) for (const p2 of m.teamB) { opponentCount[p1][p2]--; opponentCount[p2][p1]--; }
-                return res;
-            }
-            return [];
-        }
-
-        function getIndPlayerMetrics() {
-            const n = state.ind.players.length;
-            const inCourt = Array(n).fill(false);
-            const gamesPlayed = Array(n).fill(0);
-            const lastFinishedSeq = Array(n).fill(0);
-            state.ind.matches.forEach(m => {
-                const ps = [...m.teamA, ...m.teamB];
-                if (m.status === 'PLAYING') ps.forEach(p => { inCourt[p] = true; });
-                else if (m.status === 'DONE') ps.forEach(p => {
-                    gamesPlayed[p]++;
-                    if ((m.completedOrder || 0) > lastFinishedSeq[p]) lastFinishedSeq[p] = m.completedOrder || 0;
-                });
-            });
-            return { inCourt, gamesPlayed, lastFinishedSeq };
-        }
-
-        function scoreIndCandidate(match, metrics, seq) {
-            const ps = [...match.teamA, ...match.teamB];
-            if (ps.some(p => metrics.inCourt[p])) return -Infinity;
-            let s = 0;
-            for (const p of ps) {
-                s += (seq - metrics.lastFinishedSeq[p]) * 100;
-                if (metrics.lastFinishedSeq[p] === 0) s += 250;
-                s -= metrics.gamesPlayed[p] * 40;
-            }
-            return s;
-        }
-
-        function fillIndFreeCourts() {
-            const maxC = getIndActiveCourtLimit();
-            const doneCount = state.ind.matches.filter(m => m.status === 'DONE').length;
-            for (let c = 1; c <= maxC; c++) {
-                if (state.ind.matches.some(m => m.status === 'PLAYING' && m.court === c)) continue;
-                const metrics = getIndPlayerMetrics();
-                let best = null, bestScore = -Infinity;
-                for (const m of state.ind.matches) {
-                    if (m.status !== 'PENDING') continue;
-                    const sc = scoreIndCandidate(m, metrics, doneCount + 1);
-                    if (sc > bestScore) { bestScore = sc; best = m; }
-                }
-                if (best) { best.status = 'PLAYING'; best.court = c; }
-            }
-        }
-
-        function swapIndCourt(courtNum) {
-            const cur = state.ind.matches.find(m => m.status === 'PLAYING' && m.court === courtNum);
-            if (!cur) return;
-            delete indScoreDrafts[cur.id];
-            cur.status = 'PENDING'; cur.court = null;
-            const metrics = getIndPlayerMetrics();
-            const doneCount = state.ind.matches.filter(m => m.status === 'DONE').length;
-            let alt = null, bestScore = -Infinity;
-            for (const m of state.ind.matches) {
-                if (m.status !== 'PENDING' || m.id === cur.id) continue;
-                const sc = scoreIndCandidate(m, metrics, doneCount + 1);
-                if (sc > bestScore) { bestScore = sc; alt = m; }
-            }
-            if (alt) { alt.status = 'PLAYING'; alt.court = courtNum; saveState(); renderIndUI(); showToast(`Cancha ${courtNum} actualizada.`); }
-            else { cur.status = 'PLAYING'; cur.court = courtNum; showToast('No hay otro cruce disponible con jugadores libres.'); }
-        }
-
-        function forceIndMatch(matchId) {
-            const target = state.ind.matches.find(m => m.id === matchId && m.status === 'PENDING');
-            if (!target) return;
-            const metrics = getIndPlayerMetrics();
-            if ([...target.teamA, ...target.teamB].some(p => metrics.inCourt[p])) { showToast('Algún jugador de ese cruce está en cancha.'); return; }
-            const maxC = getIndActiveCourtLimit();
-            let freeC = null;
-            for (let c = 1; c <= maxC; c++) { if (!state.ind.matches.some(m => m.status === 'PLAYING' && m.court === c)) { freeC = c; break; } }
-            if (!freeC) {
-                const c1 = state.ind.matches.find(m => m.status === 'PLAYING' && m.court === 1);
-                const draftC1 = c1 ? indScoreDrafts[c1.id] : null;
-                const hasDraft = draftC1 && ((draftC1.a ?? '') !== '' || (draftC1.b ?? '') !== '');
-                if (c1 && c1.scoreA === null && c1.scoreB === null && !hasDraft) {
-                    delete indScoreDrafts[c1.id];
-                    c1.status = 'PENDING';
-                    c1.court = null;
-                    freeC = 1;
-                } else {
-                    showToast('Terminá primero un partido en cancha.');
-                    return;
-                }
-            }
-            target.status = 'PLAYING'; target.court = freeC; saveState(); renderIndUI();
-        }
-
-        function showIndividualView() {
-            document.getElementById('setup-view').classList.add('hidden');
-            document.getElementById('doubles-view').classList.add('hidden');
-            document.getElementById('individual-view').classList.remove('hidden');
-            document.getElementById('header-actions').classList.remove('hidden');
-            document.getElementById('header-title').innerHTML = `AMERICANO <span class="text-padel-accent">${state.ind.players.length}</span>`;
-            document.getElementById('header-subtitle').textContent = `${getIndActiveCourtLimit()} ${getIndActiveCourtLimit() === 1 ? 'Cancha' : 'Canchas'} • Suma 20 con confirmación`;
-
-            const sel = document.getElementById('ind-player-filter');
-            sel.innerHTML = `<option value="ALL">Todos los jugadores</option>` + state.ind.players.map((n, i) => `<option value="${i}">${escapeHtml(n)}</option>`).join('');
-            sel.value = state.ind.playerFilter || 'ALL';
-
-            applyIndStandingsVisibility();
-            applyIndMobileTab();
-            renderIndUI();
-        }
-
-        function toggleIndStandingsVisibility() { state.ind.standingsHidden = !state.ind.standingsHidden; saveState(); applyIndStandingsVisibility(); }
-        function applyIndStandingsVisibility() {
-            const hidden = !!state.ind.standingsHidden;
-            document.getElementById('ind-standings-visible-card').classList.toggle('hidden', hidden);
-            document.getElementById('ind-standings-hidden-card').classList.toggle('hidden', !hidden);
-            document.getElementById('ind-toggle-standings-icon').className = hidden ? 'fa-solid fa-eye text-padel-accent' : 'fa-solid fa-eye-slash text-amber-300';
-            document.getElementById('ind-toggle-standings-text').textContent = hidden ? 'Mostrar Tabla' : 'Ocultar Tabla';
-        }
-        function setIndMobileTab(tab) { state.ind.mobileTab = tab; saveState(); applyIndMobileTab(); }
-        function applyIndMobileTab() {
-            const isM = state.ind.mobileTab === 'matches';
-            document.getElementById('ind-matches-column').classList.toggle('hidden', !isM);
-            document.getElementById('ind-standings-column').classList.toggle('hidden', isM);
-            document.getElementById('ind-standings-column').classList.toggle('lg:block', true);
-            document.getElementById('ind-mobile-tab-matches').className = isM ? 'py-1.5 px-2.5 rounded-lg text-xs font-bold bg-padel-accent text-padel-dark' : 'py-1.5 px-2.5 rounded-lg text-xs font-bold text-slate-300';
-            document.getElementById('ind-mobile-tab-standings').className = !isM ? 'py-1.5 px-2.5 rounded-lg text-xs font-bold bg-padel-accent text-padel-dark' : 'py-1.5 px-2.5 rounded-lg text-xs font-bold text-slate-300';
-        }
-        function setIndPlayerFilter(val) { state.ind.playerFilter = val; saveState(); renderIndPending(); renderIndCompleted(); }
-
-        function renderIndUI() { renderIndCourtsAndWaiting(); renderIndPending(); renderIndCompleted(); renderIndStandings(); updateIndProgress(); }
-
-        function renderIndCourtsAndWaiting() {
-            const container = document.getElementById('ind-active-courts-container');
-            const maxC = getIndActiveCourtLimit();
-            container.className = maxC === 1 ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-1 md:grid-cols-2 gap-3.5';
-            const html = [];
-            for (let c = 1; c <= maxC; c++) {
-                const m = state.ind.matches.find(x => x.status === 'PLAYING' && x.court === c);
-                if (!m) { html.push(`<div class="rounded-xl bg-padel-dark/70 border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">Cancha ${c} Libre</div>`); continue; }
-                const draft = indScoreDrafts[m.id] || {
-                    a: m.scoreA !== null && m.scoreA !== undefined ? String(m.scoreA) : '',
-                    b: m.scoreB !== null && m.scoreB !== undefined ? String(m.scoreB) : ''
-                };
-                html.push(`
-                    <div class="rounded-xl bg-padel-dark border border-slate-600 p-3.5 shadow-md space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40">Cancha ${c} • #${m.matchNumber}</span>
-                            <button type="button" onclick="swapIndCourt(${c})" class="text-[11px] text-slate-400 hover:text-padel-accent font-semibold cursor-pointer"><i class="fa-solid fa-shuffle"></i> Cambiar</button>
-                        </div>
-                        <div class="grid grid-cols-11 items-center gap-1.5">
-                            <div class="col-span-4 text-xs sm:text-sm font-bold text-white truncate"><div>${escapeHtml(state.ind.players[m.teamA[0]])}</div><div>${escapeHtml(state.ind.players[m.teamA[1]])}</div></div>
-                            <div class="col-span-3 flex items-center justify-center gap-1">
-                                <input type="text" id="ind-court-a-${m.id}" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="-" value="${escapeHtml(draft.a)}"
-                                    oninput="handleIndDraftSum20('${m.id}','a',this)"
-                                    onkeydown="if(event.key==='Enter'){event.preventDefault();confirmIndScore('${m.id}');}"
-                                    class="w-11 h-11 text-center font-black text-lg rounded-xl bg-padel-card border border-slate-500 focus:border-padel-accent text-white outline-none" />
-                                <span class="text-slate-500 font-bold">:</span>
-                                <input type="text" id="ind-court-b-${m.id}" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="-" value="${escapeHtml(draft.b)}"
-                                    oninput="handleIndDraftSum20('${m.id}','b',this)"
-                                    onkeydown="if(event.key==='Enter'){event.preventDefault();confirmIndScore('${m.id}');}"
-                                    class="w-11 h-11 text-center font-black text-lg rounded-xl bg-padel-card border border-slate-500 focus:border-padel-accent text-white outline-none" />
-                            </div>
-                            <div class="col-span-4 text-right text-xs sm:text-sm font-bold text-white truncate"><div>${escapeHtml(state.ind.players[m.teamB[0]])}</div><div>${escapeHtml(state.ind.players[m.teamB[1]])}</div></div>
-                        </div>
-                        <button type="button" onclick="confirmIndScore('${m.id}')" class="w-full py-2 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark font-extrabold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
-                            <i class="fa-solid fa-check"></i> Confirmar resultado
-                        </button>
-                    </div>
-                `);
-            }
-            container.innerHTML = html.join('');
-
-            const metrics = getIndPlayerMetrics();
-            const waiting = state.ind.players.map((name, idx) => ({ idx, name, pj: metrics.gamesPlayed[idx], seq: metrics.lastFinishedSeq[idx] }))
-                .filter(p => !metrics.inCourt[p.idx]).sort((a, b) => a.seq - b.seq || a.pj - b.pj);
-            const box = document.getElementById('ind-waiting-players-box');
-            const list = document.getElementById('ind-waiting-players-list');
-            box.classList.toggle('hidden', waiting.length === 0);
-            list.innerHTML = waiting.map((p, idx) => `
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${idx < 4 ? 'bg-amber-400/15 text-amber-200 border border-amber-400/30' : 'bg-slate-800 text-slate-300 border border-slate-700'}">
-                    <span class="text-[10px] font-black">${idx + 1}°</span> ${escapeHtml(p.name)} <span class="text-[10px] text-slate-400">(${p.pj} PJ)</span>
-                </span>
-            `).join('');
-        }
-
-        function handleIndDraftSum20(matchId, side, inputEl) {
-            const clean = String(inputEl.value ?? '').replace(/[^0-9]/g, '');
-            if (!indScoreDrafts[matchId]) indScoreDrafts[matchId] = { a: '', b: '' };
-
-            if (clean === '') {
-                inputEl.value = '';
-                indScoreDrafts[matchId][side] = '';
-                return;
-            }
-
-            const v = Math.max(0, Math.min(20, parseInt(clean, 10) || 0));
-            const comp = String(20 - v);
-            inputEl.value = String(v);
-            indScoreDrafts[matchId][side] = String(v);
-
-            const otherSide = side === 'a' ? 'b' : 'a';
-            indScoreDrafts[matchId][otherSide] = comp;
-            const otherEl = document.getElementById(`ind-court-${otherSide}-${matchId}`);
-            if (otherEl) otherEl.value = comp;
-        }
-
-        function confirmIndScore(matchId) {
-            const m = state.ind.matches.find(x => x.id === matchId);
-            if (!m) return;
-            const elA = document.getElementById(`ind-court-a-${matchId}`);
-            const elB = document.getElementById(`ind-court-b-${matchId}`);
-            const draft = indScoreDrafts[matchId] || {
-                a: elA ? elA.value : '',
-                b: elB ? elB.value : ''
-            };
-
-            if (draft.a === '' || draft.b === '') {
-                showToast('Completá ambos puntajes antes de confirmar.');
-                return;
-            }
-            const scoreA = parseInt(draft.a, 10);
-            const scoreB = parseInt(draft.b, 10);
-            if (Number.isNaN(scoreA) || Number.isNaN(scoreB) || scoreA < 0 || scoreB < 0) {
-                showToast('Ingresá puntajes válidos.');
-                return;
-            }
-
-            delete indScoreDrafts[matchId];
-            m.scoreA = scoreA;
-            m.scoreB = scoreB;
-            const maxOrd = state.ind.matches.reduce((mx, x) => Math.max(mx, x.completedOrder || 0), 0);
-            m.status = 'DONE';
-            m.completedOrder = maxOrd + 1;
-            fillIndFreeCourts();
-            saveState();
-            renderIndUI();
-            showToast(`Resultado confirmado: ${scoreA} a ${scoreB}`);
-        }
-
-        function renderIndPending() {
-            const container = document.getElementById('ind-pending-queue');
-            const metrics = getIndPlayerMetrics();
-            const doneCount = state.ind.matches.filter(m => m.status === 'DONE').length;
-            let list = state.ind.matches.filter(m => m.status === 'PENDING').map(m => ({ match: m, score: scoreIndCandidate(m, metrics, doneCount + 1) })).sort((a, b) => b.score - a.score);
-            if (state.ind.playerFilter !== 'ALL') {
-                const pIdx = parseInt(state.ind.playerFilter, 10);
-                list = list.filter(x => x.match.teamA.includes(pIdx) || x.match.teamB.includes(pIdx));
-            }
-            container.innerHTML = list.length ? list.map(({ match, score }) => {
-                const ready = score > -Infinity;
-                return `
-                    <div class="rounded-xl bg-padel-dark/80 border ${ready ? 'border-emerald-700/40' : 'border-slate-800'} px-3 py-2 flex items-center justify-between gap-2">
-                        <div class="min-w-0 text-xs sm:text-sm font-bold text-white truncate">
-                            <span class="text-[10px] text-slate-500 mr-1">#${match.matchNumber}</span>
-                            ${escapeHtml(state.ind.players[match.teamA[0]])}/${escapeHtml(state.ind.players[match.teamA[1]])}
-                            <span class="text-padel-accent mx-1">vs</span>
-                            ${escapeHtml(state.ind.players[match.teamB[0]])}/${escapeHtml(state.ind.players[match.teamB[1]])}
-                        </div>
-                        ${ready ? `<button type="button" onclick="forceIndMatch('${match.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-padel-accent hover:text-padel-dark text-[11px] font-bold transition cursor-pointer shrink-0">Subir</button>` : ''}
-                    </div>
-                `;
-            }).join('') : `<p class="text-xs text-slate-400 text-center py-3">Sin partidos pendientes.</p>`;
-        }
-
-        function renderIndCompleted() {
-            const container = document.getElementById('ind-completed-matches');
-            let done = state.ind.matches.filter(m => m.status === 'DONE').sort((a, b) => (b.completedOrder || 0) - (a.completedOrder || 0));
-            if (state.ind.playerFilter !== 'ALL') {
-                const pIdx = parseInt(state.ind.playerFilter, 10);
-                done = done.filter(m => m.teamA.includes(pIdx) || m.teamB.includes(pIdx));
-            }
-            container.innerHTML = done.length ? done.map(m => {
-                if (indEditingMatchId === m.id) {
-                    return `
-                        <div class="rounded-xl bg-padel-dark border-2 border-sky-400/70 p-3 space-y-2">
-                            <div class="flex items-center justify-between text-[10px] font-extrabold text-sky-300 uppercase">
-                                <span>Editando #${m.matchNumber}</span>
-                                <button type="button" onclick="indEditingMatchId=null;renderIndCompleted()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
-                            </div>
-                            <div class="grid grid-cols-11 items-center gap-1 text-xs">
-                                <div class="col-span-4 font-bold truncate">${escapeHtml(state.ind.players[m.teamA[0]])} / ${escapeHtml(state.ind.players[m.teamA[1]])}</div>
-                                <div class="col-span-3 flex items-center justify-center gap-1">
-                                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" id="ind-edit-a-${m.id}" value="${m.scoreA}" oninput="syncIndEditSum20('${m.id}','A',this)" class="w-10 h-8 text-center font-black rounded-lg bg-padel-card border border-sky-400 text-white outline-none" />
-                                    <span>:</span>
-                                    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" id="ind-edit-b-${m.id}" value="${m.scoreB}" oninput="syncIndEditSum20('${m.id}','B',this)" class="w-10 h-8 text-center font-black rounded-lg bg-padel-card border border-sky-400 text-white outline-none" />
-                                </div>
-                                <div class="col-span-4 text-right font-bold truncate">${escapeHtml(state.ind.players[m.teamB[0]])} / ${escapeHtml(state.ind.players[m.teamB[1]])}</div>
-                            </div>
-                            <div class="flex justify-end gap-2">
-                                <button type="button" onclick="indEditingMatchId=null;renderIndCompleted()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] font-semibold">Cancelar</button>
-                                <button type="button" onclick="saveIndDirectEdit('${m.id}')" class="px-3 py-1 rounded-lg bg-padel-accent text-padel-dark text-[11px] font-extrabold">Guardar</button>
-                            </div>
-                        </div>
-                    `;
-                }
-                return `
-                    <div class="rounded-xl bg-padel-dark/90 border border-emerald-800/40 p-3 space-y-1.5">
-                        <div class="flex items-center justify-between text-[10px] text-slate-400">
-                            <span>Cancha ${m.court || '-'} • #${m.matchNumber}</span>
-                            <button type="button" onclick="indEditingMatchId='${m.id}';renderIndCompleted()" class="text-slate-400 hover:text-sky-400 font-semibold cursor-pointer"><i class="fa-solid fa-pen-to-square"></i> Editar</button>
-                        </div>
-                        <div class="grid grid-cols-11 items-center gap-1 text-xs">
-                            <div class="col-span-4 font-bold truncate ${m.scoreA > m.scoreB ? 'text-padel-accent' : 'text-slate-200'}"><div>${escapeHtml(state.ind.players[m.teamA[0]])}</div><div>${escapeHtml(state.ind.players[m.teamA[1]])}</div></div>
-                            <div class="col-span-3 text-center font-black text-sm bg-padel-card py-1 rounded-lg border border-slate-700">${m.scoreA} : ${m.scoreB}</div>
-                            <div class="col-span-4 text-right font-bold truncate ${m.scoreB > m.scoreA ? 'text-padel-accent' : 'text-slate-200'}"><div>${escapeHtml(state.ind.players[m.teamB[0]])}</div><div>${escapeHtml(state.ind.players[m.teamB[1]])}</div></div>
-                        </div>
-                    </div>
-                `;
-            }).join('') : `<p class="col-span-full text-xs text-slate-400 text-center py-3">Sin partidos finalizados.</p>`;
-        }
-
-        function syncIndEditSum20(matchId, side, inputEl) {
-            const clean = String(inputEl.value ?? '').replace(/[^0-9]/g, '');
-            if (clean === '') {
-                inputEl.value = '';
-                return;
-            }
-            const v = Math.max(0, Math.min(20, parseInt(clean, 10) || 0));
-            inputEl.value = String(v);
-            const otherEl = document.getElementById(`ind-edit-${side === 'A' ? 'b' : 'a'}-${matchId}`);
-            if (otherEl) otherEl.value = String(20 - v);
-        }
-
-        function saveIndDirectEdit(matchId) {
-            const m = state.ind.matches.find(x => x.id === matchId);
-            const a = document.getElementById(`ind-edit-a-${matchId}`);
-            const b = document.getElementById(`ind-edit-b-${matchId}`);
-            if (!m || !a || !b || a.value === '' || b.value === '') {
-                showToast('Completá ambos puntajes.');
-                return;
-            }
-            m.scoreA = Math.max(0, Math.min(20, parseInt(a.value, 10) || 0));
-            m.scoreB = Math.max(0, Math.min(20, parseInt(b.value, 10) || 0));
-            m.status = 'DONE';
-            indEditingMatchId = null;
-            saveState();
-            renderIndCompleted();
-            renderIndStandings();
-            showToast('Resultado editado.');
-        }
-
-        function calculateIndStandings() {
-            const rows = state.ind.players.map((name, idx) => ({ idx, name, pj: 0, pf: 0, pc: 0, dif: 0 }));
-            state.ind.matches.forEach(m => {
-                if (m.status === 'DONE' && m.scoreA !== null && m.scoreB !== null) {
-                    m.teamA.forEach(i => { rows[i].pj++; rows[i].pf += m.scoreA; rows[i].pc += m.scoreB; });
-                    m.teamB.forEach(i => { rows[i].pj++; rows[i].pf += m.scoreB; rows[i].pc += m.scoreA; });
-                }
-            });
-            rows.forEach(r => { r.dif = r.pf - r.pc; });
-            return rows.sort((a, b) => b.dif - a.dif || b.pf - a.pf || a.name.localeCompare(b.name));
-        }
-
-        function renderIndStandings() {
-            const tbody = document.getElementById('ind-standings-tbody');
-            tbody.innerHTML = calculateIndStandings().map((p, i) => {
-                const difStr = p.dif > 0 ? `+${p.dif}` : `${p.dif}`;
-                return `
-                    <tr class="hover:bg-slate-800/40">
-                        <td class="py-2.5 pl-3 pr-1 text-center font-bold text-xs text-slate-400">${i + 1}</td>
-                        <td class="py-2.5 px-2 font-bold text-white truncate max-w-[110px]">${escapeHtml(p.name)}</td>
-                        <td class="py-2.5 px-1 text-center text-slate-300">${p.pj}</td>
-                        <td class="py-2.5 px-1 text-center text-slate-300">${p.pf}</td>
-                        <td class="py-2.5 px-1 text-center text-slate-400">${p.pc}</td>
-                        <td class="py-2.5 pl-1 pr-3 text-right font-black ${p.dif > 0 ? 'text-padel-accent' : p.dif < 0 ? 'text-rose-400' : 'text-slate-400'}">${difStr}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function updateIndProgress() {
-            const total = state.ind.matches.length;
-            const done = state.ind.matches.filter(m => m.status === 'DONE').length;
-            const pct = total ? Math.round((done / total) * 100) : 0;
-            document.getElementById('ind-progress-label').textContent = `${done} / ${total} Partidos (${pct}%)`;
-            document.getElementById('ind-progress-bar').style.width = `${pct}%`;
-            document.getElementById('ind-count-pending').textContent = state.ind.matches.filter(m => m.status === 'PENDING').length;
-            document.getElementById('ind-count-done').textContent = done;
-            const finished = total > 0 && done === total;
-            document.getElementById('ind-finished-banner').classList.toggle('hidden', !finished);
-            if (finished) {
-                const top = calculateIndStandings()[0];
-                document.getElementById('ind-finished-winner').textContent = top ? top.name : '';
-            }
-        }
-
-        // =========================================================
-        // MÓDULO 2: TORNEO DE DUPLAS (ORDEN EQUILIBRADO + SIN SALTO)
-        // =========================================================
-        function getZoneOptionsForPairs(pairsCount) {
-            if (pairsCount === 8 || pairsCount === 10) return [2];
-            if (pairsCount === 12) return [3, 4];
-            return [4, 2];
-        }
-
-        function getQualOptionsForZoneConfig(pairsCount, zonesCount) {
-            if ((pairsCount === 8 || pairsCount === 10) && zonesCount === 2) {
-                return [{ value: 'TOP2_EACH2_SEMI', label: '1° y 2° de cada zona a Semifinales (4)' }];
-            }
-            if (pairsCount === 12 && zonesCount === 3) {
-                return [{ value: 'TOP2_PLUS_2BEST3_QF', label: '1° y 2° de cada zona (6) + 2 mejores 3° a Cuartos (8)' }];
-            }
-            if (zonesCount === 4) {
-                return [{ value: 'TOP2_EACH4_QF', label: '1° y 2° de cada zona a Cuartos (8)' }];
-            }
-            return [{ value: 'TOP4_EACH2_QF', label: '1° a 4° de cada zona a Cuartos (8)' }];
-        }
-
-        function setDblPairsCount(count) {
-            if (![8, 10, 12, 16].includes(count)) return;
-            const cur = [];
-            for (let i = 0; i < state.dbl.pairsCount; i++) {
-                const el = document.getElementById(`dbl-pair-input-${i}`);
-                cur[i] = el ? el.value : (state.dbl.pairs[i] || '');
-            }
-            const next = Array(count).fill('');
-            for (let i = 0; i < count; i++) next[i] = cur[i] !== undefined ? cur[i] : (state.dbl.pairs[i] || '');
-
-            state.dbl.pairsCount = count;
-            state.dbl.pairs = next;
-
-            const zoneOpts = getZoneOptionsForPairs(count);
-            if (!zoneOpts.includes(state.dbl.zonesCount)) state.dbl.zonesCount = zoneOpts[0];
-
-            if (count === 8 || count === 10) {
-                state.dbl.gamesTarget = 4;
-            }
-
-            updateDblConfigUI();
-            renderDblPairsInputs();
-        }
-
-        function setDblZonesCount(zCount) {
-            state.dbl.zonesCount = zCount;
-            updateDblConfigUI();
-        }
-
-        function setDblQualificationRule(ruleVal) {
-            state.dbl.qualRule = ruleVal;
-            updateDblConfigUI();
-        }
-
-        function updateDblMatchFormatFromUI() {
-            state.dbl.setsMode = document.getElementById('dbl-sets-mode').value;
-            state.dbl.gamesTarget = parseInt(document.getElementById('dbl-games-target').value, 10) || 4;
-            state.dbl.tbAt = document.getElementById('dbl-tb-at').value;
-            state.dbl.tbRule = document.getElementById('dbl-tb-rule').value;
-            updateDblConfigUI();
-        }
-
-        function updateDblPointsConfig() {
-            state.dbl.ptsWin = parseInt(document.getElementById('dbl-pts-win').value, 10) || 3;
-            state.dbl.ptsDraw = parseInt(document.getElementById('dbl-pts-draw').value, 10) || 1;
-            state.dbl.ptsLoss = parseInt(document.getElementById('dbl-pts-loss').value, 10) || 0;
-        }
-
-        function getMatchFormatSummaryString(dbl = state.dbl) {
-            const setTxt = dbl.setsMode === 'BO3' ? 'Al mejor de 3 sets' : 'A 1 set';
-            const tbEndTxt = dbl.tbRule === 'SUDDEN_7' ? 'muerte a 7' : 'dif. de 2';
-            return `${setTxt} (${dbl.gamesTarget} games) • TB ${dbl.tbAt} (${tbEndTxt})`;
-        }
-
-        function updateDblConfigUI() {
-            const pCount = state.dbl.pairsCount;
-            [8, 10, 12, 16].forEach(c => {
-                const btn = document.getElementById(`dbl-btn-pairs-${c}`);
-                if (!btn) return;
-                btn.className = c === pCount
-                    ? 'py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent'
-                    : 'py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700';
-            });
-
-            const zoneOpts = getZoneOptionsForPairs(pCount);
-            if (!zoneOpts.includes(state.dbl.zonesCount)) state.dbl.zonesCount = zoneOpts[0];
-
-            const zSelect = document.getElementById('dbl-zones-select');
-            zSelect.innerHTML = zoneOpts.map(z => {
-                const perZone = (pCount / z).toFixed(0);
-                return `<option value="${z}">${z} Zonas (${perZone} parejas c/u)</option>`;
-            }).join('');
-            zSelect.value = state.dbl.zonesCount;
-
-            const qualOpts = getQualOptionsForZoneConfig(pCount, state.dbl.zonesCount);
-            if (!qualOpts.some(o => o.value === state.dbl.qualRule)) {
-                state.dbl.qualRule = qualOpts[0].value;
-            }
-            const qSelect = document.getElementById('dbl-qual-select');
-            qSelect.innerHTML = qualOpts.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
-            qSelect.value = state.dbl.qualRule;
-
-            document.getElementById('dbl-sets-mode').value = state.dbl.setsMode;
-            document.getElementById('dbl-games-target').value = String(state.dbl.gamesTarget);
-            document.getElementById('dbl-tb-at').value = state.dbl.tbAt;
-            document.getElementById('dbl-tb-rule').value = state.dbl.tbRule;
-
-            const perZone = pCount / state.dbl.zonesCount;
-            const matchesPerZone = (perZone * (perZone - 1)) / 2;
-            const totalZoneMatches = matchesPerZone * state.dbl.zonesCount;
-            const knockoutMatches = state.dbl.qualRule === 'TOP2_EACH2_SEMI' ? 3 : 7;
-
-            document.getElementById('dbl-setup-title').textContent = `Torneo de Duplas — ${pCount} Parejas`;
-            document.getElementById('dbl-zones-preview-text').textContent =
-                `${totalZoneMatches} partidos de zona + ${knockoutMatches} de llaves • ${getMatchFormatSummaryString()}`;
-
-            document.getElementById('dbl-pts-win').value = state.dbl.ptsWin;
-            document.getElementById('dbl-pts-draw').value = state.dbl.ptsDraw;
-            document.getElementById('dbl-pts-loss').value = state.dbl.ptsLoss;
-        }
-
-        function renderDblPairsInputs() {
-            const grid = document.getElementById('dbl-pairs-grid');
-            grid.innerHTML = '';
-            for (let i = 0; i < state.dbl.pairsCount; i++) {
-                const div = document.createElement('div');
-                div.className = 'relative flex items-center';
-                div.innerHTML = `
-                    <span class="absolute left-3 px-2 h-6 rounded-lg bg-padel-dark text-sky-400 font-extrabold text-[11px] flex items-center justify-center border border-slate-700">P${i + 1}</span>
-                    <input type="text" id="dbl-pair-input-${i}" maxlength="36" placeholder="Dupla ${i + 1} (Ej: Juan / Pedro)" value="${escapeHtml(state.dbl.pairs[i] || '')}"
-                        class="w-full pl-12 pr-3 py-2.5 rounded-xl bg-padel-dark/90 border border-slate-700 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" required />
-                `;
-                grid.appendChild(div);
-            }
-        }
-
-        function fillDblSamplePairs() {
-            const sample = [
-                'Martín / Lucas', 'Santi / Mateo', 'Nico / Fede', 'Tomi / Juanma',
-                'Agus / Fran', 'Leo / Gonza', 'Ramiro / Enzo', 'Facu / Valen',
-                'Bauti / Nacho', 'Thiago / Joaco', 'Uriel / Lucho', 'Gabi / Ale',
-                'Damián / Maxi', 'Pato / Ciro', 'Bruno / Seba', 'Tobi / Manu'
-            ];
-            for (let i = 0; i < state.dbl.pairsCount; i++) {
-                const el = document.getElementById(`dbl-pair-input-${i}`);
-                if (el) el.value = sample[i];
-            }
-        }
-
-        function clearDblPairs() {
-            for (let i = 0; i < state.dbl.pairsCount; i++) {
-                const el = document.getElementById(`dbl-pair-input-${i}`);
-                if (el) el.value = '';
-            }
-        }
-
-        function createEmptySetsForMode(setsMode) {
-            const totalSets = setsMode === 'BO3' ? 3 : 1;
-            return Array.from({ length: totalSets }, () => ({ a: null, b: null, tbA: null, tbB: null }));
-        }
-
-        function buildBalancedZoneMatches(zoneId, pairIndices) {
-            const remaining = [];
-            for (let i = 0; i < pairIndices.length; i++) {
-                for (let j = i + 1; j < pairIndices.length; j++) {
-                    remaining.push({ pairA: pairIndices[i], pairB: pairIndices[j] });
-                }
-            }
-
-            const counts = {};
-            const lastPlayedIdx = {};
-            pairIndices.forEach(p => {
-                counts[p] = 0;
-                lastPlayedIdx[p] = -99;
-            });
-
-            const ordered = [];
-            let step = 0;
-
-            while (remaining.length > 0) {
-                remaining.sort((m1, m2) => {
-                    const sumC1 = counts[m1.pairA] + counts[m1.pairB];
-                    const sumC2 = counts[m2.pairA] + counts[m2.pairB];
-                    if (sumC1 !== sumC2) return sumC1 - sumC2;
-
-                    const maxC1 = Math.max(counts[m1.pairA], counts[m1.pairB]);
-                    const maxC2 = Math.max(counts[m2.pairA], counts[m2.pairB]);
-                    if (maxC1 !== maxC2) return maxC1 - maxC2;
-
-                    const rest1 = Math.min(step - lastPlayedIdx[m1.pairA], step - lastPlayedIdx[m1.pairB]);
-                    const rest2 = Math.min(step - lastPlayedIdx[m2.pairA], step - lastPlayedIdx[m2.pairB]);
-                    if (rest1 !== rest2) return rest2 - rest1;
-
-                    return 0;
-                });
-
-                const picked = remaining.shift();
-                ordered.push({
-                    id: `zm_${zoneId}_${step + 1}`,
-                    pairA: picked.pairA,
-                    pairB: picked.pairB,
-                    sets: createEmptySetsForMode(state.dbl.setsMode),
-                    done: false
-                });
-                counts[picked.pairA]++;
-                counts[picked.pairB]++;
-                lastPlayedIdx[picked.pairA] = step;
-                lastPlayedIdx[picked.pairB] = step;
-                step++;
-            }
-
-            return ordered;
-        }
-
-        function createEmptyKnockoutRound(prefix, count, setsMode) {
-            return Array.from({ length: count }, (_, i) => ({
-                id: `${prefix}_${i + 1}`,
-                matchNumber: i + 1,
-                pairA: null,
-                pairB: null,
-                sets: createEmptySetsForMode(setsMode),
-                done: false
-            }));
-        }
-
-        function handleStartDoublesTournament(e) {
-            e.preventDefault();
-            updateDblPointsConfig();
-            updateDblMatchFormatFromUI();
-
-            const errBox = document.getElementById('dbl-setup-error');
-            const errText = document.getElementById('dbl-setup-error-text');
-            errBox.classList.add('hidden');
-
-            const count = state.dbl.pairsCount;
-            const pairs = [];
-            for (let i = 0; i < count; i++) {
-                const val = document.getElementById(`dbl-pair-input-${i}`).value.trim();
-                if (!val) {
-                    errText.textContent = `Falta completar el nombre de la Dupla ${i + 1}.`;
-                    errBox.classList.remove('hidden');
-                    return;
-                }
-                pairs.push(val);
-            }
-            if (new Set(pairs.map(p => p.toLowerCase())).size !== count) {
-                errText.textContent = 'Hay nombres de duplas repetidos.';
-                errBox.classList.remove('hidden');
-                return;
-            }
-
-            const indices = shuffleArray(Array.from({ length: count }, (_, i) => i));
-            const zCount = state.dbl.zonesCount;
-            const zones = Array.from({ length: zCount }, (_, z) => ({
-                id: z,
-                name: `Zona ${String.fromCharCode(65 + z)}`,
-                pairIds: [],
-                matches: []
-            }));
-
-            indices.forEach((pId, idx) => {
-                const cycle = Math.floor(idx / zCount);
-                const pos = idx % zCount;
-                const zIdx = cycle % 2 === 0 ? pos : (zCount - 1 - pos);
-                zones[zIdx].pairIds.push(pId);
-            });
-
-            zones.forEach(z => {
-                z.matches = buildBalancedZoneMatches(z.id, z.pairIds);
-            });
-
-            state.activeMode = 'doubles';
-            state.dbl = {
-                ...state.dbl,
-                started: true,
-                pairs,
-                zones,
-                knockout: {
-                    qf: createEmptyKnockoutRound('qf', 4, state.dbl.setsMode),
-                    sf: createEmptyKnockoutRound('sf', 2, state.dbl.setsMode),
-                    f: createEmptyKnockoutRound('f', 1, state.dbl.setsMode)
-                },
-                activeTab: 'zones'
-            };
-
-            saveState();
-            showDoublesView();
-            showToast(`¡Torneo de ${count} duplas creado en ${zCount} zonas!`);
-        }
-
-        function showDoublesView() {
-            document.getElementById('setup-view').classList.add('hidden');
-            document.getElementById('individual-view').classList.add('hidden');
-            document.getElementById('doubles-view').classList.remove('hidden');
-            document.getElementById('header-actions').classList.remove('hidden');
-            document.getElementById('header-title').innerHTML = `DUPLAS <span class="text-padel-accent">${state.dbl.pairsCount}</span>`;
-            document.getElementById('header-subtitle').textContent = `${state.dbl.zonesCount} Zonas • ${getMatchFormatSummaryString(state.dbl)}`;
-
-            const startsAtSemi = state.dbl.qualRule === 'TOP2_EACH2_SEMI';
-            document.getElementById('dbl-knockout-tab-label').textContent = startsAtSemi ? 'Semis y Final' : 'Cuartos, Semis y Final';
-            document.getElementById('dbl-qf-card').classList.toggle('hidden', startsAtSemi);
-            document.getElementById('dbl-bracket-grid').className = startsAtSemi
-                ? 'grid grid-cols-1 lg:grid-cols-2 gap-6 items-start'
-                : 'grid grid-cols-1 lg:grid-cols-3 gap-6 items-start';
-
-            syncKnockoutBracketFromZones();
-            setDoublesActiveTab(state.dbl.activeTab || 'zones', false);
-            renderDoublesUI();
-        }
-
-        function setDoublesActiveTab(tab, shouldSave = true) {
-            state.dbl.activeTab = tab;
-            if (shouldSave) saveState();
-            const isZones = tab === 'zones';
-            document.getElementById('dbl-zones-panel').classList.toggle('hidden', !isZones);
-            document.getElementById('dbl-knockout-panel').classList.toggle('hidden', isZones);
-            document.getElementById('dbl-tab-zones').className = isZones
-                ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-padel-accent text-padel-dark transition cursor-pointer flex items-center gap-1.5'
-                : 'px-4 py-2 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5';
-            document.getElementById('dbl-tab-knockout').className = !isZones
-                ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-padel-accent text-padel-dark transition cursor-pointer flex items-center gap-1.5'
-                : 'px-4 py-2 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5';
-            if (!isZones) renderKnockoutBracket();
-        }
-
-        function isTiebreakThreshold(a, b) {
-            if (a === null || a === undefined || a === '' || b === null || b === undefined || b === '') return false;
-            const numA = parseInt(a, 10);
-            const numB = parseInt(b, 10);
-            if (isNaN(numA) || isNaN(numB)) return false;
-            if (state.dbl.tbAt === '5-5') return numA === 5 && numB === 5;
-            return numA === 6 && numB === 6;
-        }
-
-        function evaluateSingleSet(s) {
-            const hasA = s && s.a !== null && s.a !== undefined && s.a !== '';
-            const hasB = s && s.b !== null && s.b !== undefined && s.b !== '';
-            if (!hasA || !hasB) {
-                return { hasScore: false, a: 0, b: 0, winner: null, needsTb: false };
-            }
-            const a = Math.max(0, parseInt(s.a, 10) || 0);
-            const b = Math.max(0, parseInt(s.b, 10) || 0);
-            const needsTb = isTiebreakThreshold(a, b);
-
-            if (needsTb) {
-                const hasTbA = s.tbA !== null && s.tbA !== undefined && s.tbA !== '';
-                const hasTbB = s.tbB !== null && s.tbB !== undefined && s.tbB !== '';
-                if (hasTbA && hasTbB) {
-                    const tbA = Math.max(0, parseInt(s.tbA, 10) || 0);
-                    const tbB = Math.max(0, parseInt(s.tbB, 10) || 0);
-                    if (tbA !== tbB) {
-                        return {
-                            hasScore: true,
-                            a,
-                            b,
-                            winner: tbA > tbB ? 'A' : 'B',
-                            needsTb: true,
-                            tbA,
-                            tbB
-                        };
-                    }
-                    return {
-                        hasScore: true,
-                        a,
-                        b,
-                        winner: 'DRAW',
-                        needsTb: true,
-                        tbA,
-                        tbB
-                    };
-                }
-                return {
-                    hasScore: true,
-                    a,
-                    b,
-                    winner: 'DRAW',
-                    needsTb: true
-                };
-            }
-
-            return {
-                hasScore: true,
-                a,
-                b,
-                winner: a > b ? 'A' : (b > a ? 'B' : 'DRAW'),
-                needsTb: false
-            };
-        }
-
-        function evaluateMatchSets(sets) {
-            if (!Array.isArray(sets) || sets.length === 0) {
-                return { hasAnyScore: false, setsA: 0, setsB: 0, gamesA: 0, gamesB: 0, winnerSide: null };
-            }
-            let setsA = 0, setsB = 0, gamesA = 0, gamesB = 0, setsWithScore = 0;
-
-            for (const s of sets) {
-                const evSet = evaluateSingleSet(s);
-                if (evSet.hasScore) {
-                    setsWithScore++;
-                    gamesA += evSet.a;
-                    gamesB += evSet.b;
-                    if (evSet.winner === 'A') setsA++;
-                    else if (evSet.winner === 'B') setsB++;
-                }
-            }
-
-            if (setsWithScore === 0) {
-                return { hasAnyScore: false, setsA: 0, setsB: 0, gamesA: 0, gamesB: 0, winnerSide: null };
-            }
-
-            let winnerSide = 'DRAW';
-            if (setsA > setsB) winnerSide = 'A';
-            else if (setsB > setsA) winnerSide = 'B';
-
-            return {
-                hasAnyScore: true,
-                setsA,
-                setsB,
-                gamesA,
-                gamesB,
-                winnerSide
-            };
-        }
-
-        function calculateZoneStandings(zone) {
-            const { ptsWin, ptsDraw, ptsLoss } = state.dbl;
-            const table = zone.pairIds.map(pairId => ({
-                pairId,
-                name: state.dbl.pairs[pairId],
-                pj: 0, pg: 0, pe: 0, pp: 0,
-                sg: 0, sp: 0, sdif: 0,
-                gf: 0, gc: 0, gdif: 0,
-                pts: 0
-            }));
-            const byId = Object.fromEntries(table.map(r => [r.pairId, r]));
-
-            zone.matches.forEach(m => {
-                const ev = evaluateMatchSets(m.sets);
-                if (m.done && ev.hasAnyScore) {
-                    const a = byId[m.pairA];
-                    const b = byId[m.pairB];
-                    if (!a || !b) return;
-                    a.pj++; b.pj++;
-                    a.sg += ev.setsA; a.sp += ev.setsB;
-                    b.sg += ev.setsB; b.sp += ev.setsA;
-                    a.gf += ev.gamesA; a.gc += ev.gamesB;
-                    b.gf += ev.gamesB; b.gc += ev.gamesA;
-
-                    if (ev.winnerSide === 'A') {
-                        a.pg++; b.pp++;
-                        a.pts += ptsWin; b.pts += ptsLoss;
-                    } else if (ev.winnerSide === 'B') {
-                        b.pg++; a.pp++;
-                        b.pts += ptsWin; a.pts += ptsLoss;
-                    } else {
-                        a.pe++; b.pe++;
-                        a.pts += ptsDraw; b.pts += ptsDraw;
-                    }
-                }
-            });
-
-            table.forEach(r => {
-                r.sdif = r.sg - r.sp;
-                r.gdif = r.gf - r.gc;
-            });
-
-            table.sort((a, b) =>
-                b.pts - a.pts ||
-                b.sdif - a.sdif ||
-                b.gdif - a.gdif ||
-                b.gf - a.gf ||
-                a.name.localeCompare(b.name)
-            );
-
-            return table;
-        }
-
-        function isAllZoneMatchesDone() {
-            return Array.isArray(state.dbl.zones) && state.dbl.zones.length > 0 && state.dbl.zones.every(z => z.matches.every(m => m.done));
-        }
-
-        function isFinalDone() {
-            const f = state.dbl.knockout && state.dbl.knockout.f && state.dbl.knockout.f[0];
-            return !!(f && f.done);
-        }
-
-        function getKnockoutPairingsFromZones() {
-            const zoneTables = state.dbl.zones.map(z => ({ zone: z, rows: calculateZoneStandings(z) }));
-            const getSeed = (zIdx, posIdx) => (zoneTables[zIdx] && zoneTables[zIdx].rows[posIdx]) ? zoneTables[zIdx].rows[posIdx].pairId : null;
-
-            if (state.dbl.qualRule === 'TOP2_EACH2_SEMI') {
-                return {
-                    startsAtSemi: true,
-                    qf: [],
-                    sf: [
-                        [getSeed(0, 0), getSeed(1, 1)],
-                        [getSeed(1, 0), getSeed(0, 1)]
-                    ]
-                };
-            }
-
-            if (state.dbl.qualRule === 'TOP2_EACH4_QF') {
-                return {
-                    startsAtSemi: false,
-                    qf: [
-                        [getSeed(0, 0), getSeed(1, 1)],
-                        [getSeed(2, 0), getSeed(3, 1)],
-                        [getSeed(1, 0), getSeed(0, 1)],
-                        [getSeed(3, 0), getSeed(2, 1)]
-                    ],
-                    sf: []
-                };
-            }
-
-            if (state.dbl.qualRule === 'TOP4_EACH2_QF') {
-                return {
-                    startsAtSemi: false,
-                    qf: [
-                        [getSeed(0, 0), getSeed(1, 3)],
-                        [getSeed(0, 1), getSeed(1, 2)],
-                        [getSeed(1, 0), getSeed(0, 3)],
-                        [getSeed(1, 1), getSeed(0, 2)]
-                    ],
-                    sf: []
-                };
-            }
-
-            const firsts = zoneTables.map(zt => zt.rows[0]?.pairId ?? null);
-            const seconds = zoneTables.map(zt => zt.rows[1]?.pairId ?? null);
-            const thirds = zoneTables
-                .map(zt => zt.rows[2])
-                .filter(Boolean)
-                .sort((a, b) => b.pts - a.pts || b.sdif - a.sdif || b.gdif - a.gdif || b.gf - a.gf)
-                .slice(0, 2)
-                .map(r => r.pairId);
-
-            const ordered8 = [firsts[0], firsts[1], firsts[2], seconds[0], seconds[1], seconds[2], thirds[0] ?? null, thirds[1] ?? null];
-            return {
-                startsAtSemi: false,
-                qf: [
-                    [ordered8[0], ordered8[7]],
-                    [ordered8[1], ordered8[6]],
-                    [ordered8[2], ordered8[5]],
-                    [ordered8[3], ordered8[4]]
-                ],
-                sf: []
-            };
-        }
-
-        function syncKnockoutBracketFromZones() {
-            const allDone = isAllZoneMatchesDone();
-            if (!state.dbl.knockout.qf || state.dbl.knockout.qf.length !== 4) state.dbl.knockout.qf = createEmptyKnockoutRound('qf', 4, state.dbl.setsMode);
-            if (!state.dbl.knockout.sf || state.dbl.knockout.sf.length !== 2) state.dbl.knockout.sf = createEmptyKnockoutRound('sf', 2, state.dbl.setsMode);
-            if (!state.dbl.knockout.f || state.dbl.knockout.f.length !== 1) state.dbl.knockout.f = createEmptyKnockoutRound('f', 1, state.dbl.setsMode);
-
-            const plan = getKnockoutPairingsFromZones();
-            const qf = state.dbl.knockout.qf;
-            const sf = state.dbl.knockout.sf;
-            const fin = state.dbl.knockout.f[0];
-
-            if (plan.startsAtSemi) {
-                qf.forEach(m => { m.pairA = null; m.pairB = null; m.done = false; });
-                if (allDone) {
-                    sf.forEach((m, idx) => {
-                        const [a, b] = plan.sf[idx] || [null, null];
-                        if (m.pairA !== a || m.pairB !== b) {
-                            m.pairA = a; m.pairB = b;
-                            m.sets = createEmptySetsForMode(state.dbl.setsMode);
-                            m.done = false;
-                        }
-                    });
-                }
-            } else {
-                if (allDone) {
-                    qf.forEach((m, idx) => {
-                        const [a, b] = plan.qf[idx] || [null, null];
-                        if (m.pairA !== a || m.pairB !== b) {
-                            m.pairA = a; m.pairB = b;
-                            m.sets = createEmptySetsForMode(state.dbl.setsMode);
-                            m.done = false;
-                        }
-                    });
-                }
-                const winQF = (idx) => {
-                    const m = qf[idx];
-                    const ev = evaluateMatchSets(m.sets);
-                    if (!m || !m.done || !ev.hasAnyScore || (ev.winnerSide !== 'A' && ev.winnerSide !== 'B')) return null;
-                    return ev.winnerSide === 'A' ? m.pairA : m.pairB;
-                };
-                const sfPairings = [[winQF(0), winQF(1)], [winQF(2), winQF(3)]];
-                sf.forEach((m, idx) => {
-                    const [a, b] = sfPairings[idx];
-                    if (m.pairA !== a || m.pairB !== b) {
-                        m.pairA = a; m.pairB = b;
-                        m.sets = createEmptySetsForMode(state.dbl.setsMode);
-                        m.done = false;
-                    }
-                });
-            }
-
-            const winSF = (idx) => {
-                const m = sf[idx];
-                const ev = evaluateMatchSets(m.sets);
-                if (!m || !m.done || !ev.hasAnyScore || (ev.winnerSide !== 'A' && ev.winnerSide !== 'B')) return null;
-                return ev.winnerSide === 'A' ? m.pairA : m.pairB;
-            };
-            const fA = winSF(0);
-            const fB = winSF(1);
-            if (fin.pairA !== fA || fin.pairB !== fB) {
-                fin.pairA = fA; fin.pairB = fB;
-                fin.sets = createEmptySetsForMode(state.dbl.setsMode);
-                fin.done = false;
-            }
-        }
-
-        function renderDoublesUI() {
-            syncKnockoutBracketFromZones();
-            const allZonesDone = isAllZoneMatchesDone();
-
-            const totalZoneMatches = state.dbl.zones.reduce((sum, z) => sum + z.matches.length, 0);
-            const doneZoneMatches = state.dbl.zones.reduce((sum, z) => sum + z.matches.filter(m => m.done).length, 0);
-            const pct = totalZoneMatches ? Math.round((doneZoneMatches / totalZoneMatches) * 100) : 0;
-
-            document.getElementById('dbl-phase-badge').textContent = allZonesDone ? 'Zonas Completas • Llaves Habilitadas' : 'Fase de Zonas';
-            document.getElementById('dbl-format-pill').textContent = getMatchFormatSummaryString(state.dbl);
-            document.getElementById('dbl-progress-label').textContent = `${doneZoneMatches} / ${totalZoneMatches} Finalizados (${pct}%)`;
-            document.getElementById('dbl-progress-bar').style.width = `${pct}%`;
-            document.getElementById('dbl-zones-complete-banner').classList.toggle('hidden', !allZonesDone);
-
-            renderDoublesZonesGrid();
-            if (!document.getElementById('dbl-knockout-panel').classList.contains('hidden')) {
-                renderKnockoutBracket();
-            }
-        }
-
-        function stepZoneSetScore(zoneId, matchId, setIndex, field, delta) {
-            const zone = state.dbl.zones.find(z => z.id === zoneId);
-            if (!zone) return;
-            const m = zone.matches.find(x => x.id === matchId);
-            if (!m || !m.sets[setIndex]) return;
-
-            const current = m.sets[setIndex][field];
-            const base = (current === null || current === undefined || current === '') ? 0 : (parseInt(current, 10) || 0);
-            const maxVal = (field === 'tbA' || field === 'tbB') ? 30 : 20;
-            const next = Math.max(0, Math.min(maxVal, base + delta));
-
-            if (field === 'a' && (m.sets[setIndex].b === null || m.sets[setIndex].b === '')) m.sets[setIndex].b = 0;
-            if (field === 'b' && (m.sets[setIndex].a === null || m.sets[setIndex].a === '')) m.sets[setIndex].a = 0;
-            if (field === 'tbA' && (m.sets[setIndex].tbB === null || m.sets[setIndex].tbB === '')) m.sets[setIndex].tbB = 0;
-            if (field === 'tbB' && (m.sets[setIndex].tbA === null || m.sets[setIndex].tbA === '')) m.sets[setIndex].tbA = 0;
-
-            m.sets[setIndex][field] = next;
-            if (!isTiebreakThreshold(m.sets[setIndex].a, m.sets[setIndex].b)) {
-                m.sets[setIndex].tbA = null;
-                m.sets[setIndex].tbB = null;
-            }
-            m.done = false;
-            saveState();
-            renderDoublesUI();
-        }
-
-        function stepKnockoutSetScore(roundKey, matchId, setIndex, field, delta) {
-            const round = state.dbl.knockout[roundKey];
-            if (!round) return;
-            const m = round.find(x => x.id === matchId);
-            if (!m || !m.sets[setIndex]) return;
-            if (m.pairA === null || m.pairA === undefined || m.pairB === null || m.pairB === undefined) return;
-
-            const current = m.sets[setIndex][field];
-            const base = (current === null || current === undefined || current === '') ? 0 : (parseInt(current, 10) || 0);
-            const maxVal = (field === 'tbA' || field === 'tbB') ? 30 : 20;
-            const next = Math.max(0, Math.min(maxVal, base + delta));
-
-            if (field === 'a' && (m.sets[setIndex].b === null || m.sets[setIndex].b === '')) m.sets[setIndex].b = 0;
-            if (field === 'b' && (m.sets[setIndex].a === null || m.sets[setIndex].a === '')) m.sets[setIndex].a = 0;
-            if (field === 'tbA' && (m.sets[setIndex].tbB === null || m.sets[setIndex].tbB === '')) m.sets[setIndex].tbB = 0;
-            if (field === 'tbB' && (m.sets[setIndex].tbA === null || m.sets[setIndex].tbA === '')) m.sets[setIndex].tbA = 0;
-
-            m.sets[setIndex][field] = next;
-            if (!isTiebreakThreshold(m.sets[setIndex].a, m.sets[setIndex].b)) {
-                m.sets[setIndex].tbA = null;
-                m.sets[setIndex].tbB = null;
-            }
-            m.done = false;
-            saveState();
-            renderKnockoutBracket();
-        }
-
-        function renderStepperCellHtml({ id, val, placeholder, min, max, disabled, onStepUp, onStepDown, onInput, isTb = false }) {
-            const boxClass = isTb
-                ? 'w-7 h-5 text-center font-extrabold text-[11px] rounded bg-amber-500/15 border border-amber-400/60 text-amber-200 outline-none disabled:opacity-40'
-                : 'w-7 h-6 text-center font-black text-xs rounded bg-padel-dark border border-slate-600 focus:border-padel-accent text-white outline-none disabled:opacity-40';
-            const btnClass = isTb
-                ? 'w-7 h-3.5 flex items-center justify-center rounded bg-amber-500/20 hover:bg-amber-400 hover:text-padel-dark text-amber-200 text-[8px] leading-none transition cursor-pointer disabled:opacity-30 disabled:pointer-events-none'
-                : 'w-7 h-3.5 flex items-center justify-center rounded bg-slate-800 hover:bg-padel-accent hover:text-padel-dark text-slate-300 text-[8px] leading-none transition cursor-pointer disabled:opacity-30 disabled:pointer-events-none';
-
-            return `
-                <div class="flex flex-col items-center gap-0.5">
-                    <button type="button" ${disabled ? 'disabled' : ''} onclick="${onStepUp}" class="${btnClass}" aria-label="Sumar">▲</button>
-                    <input type="number" id="${id}" inputmode="numeric" min="${min}" max="${max}" placeholder="${placeholder}" ${disabled ? 'disabled' : ''}
-                        value="${val ?? ''}"
-                        oninput="${onInput}"
-                        class="${boxClass}" />
-                    <button type="button" ${disabled ? 'disabled' : ''} onclick="${onStepDown}" class="${btnClass}" aria-label="Restar">▼</button>
-                </div>
-            `;
-        }
-
-        function renderZoneSetBlockHtml(s, sIdx, zoneId, matchId) {
-            const showTb = isTiebreakThreshold(s.a, s.b);
-            const tbHint = state.dbl.tbRule === 'SUDDEN_7' ? 'TB a 7' : 'TB dif.2';
-            const baseId = `z-${zoneId}-${matchId}-s${sIdx}`;
-
-            const stepA = renderStepperCellHtml({
-                id: `${baseId}-a`,
-                val: s.a, placeholder: '-', min: 0, max: 20, disabled: false,
-                onStepUp: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'a', 1)`,
-                onStepDown: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'a', -1)`,
-                onInput: `handleZoneSetChange(${zoneId}, '${matchId}', ${sIdx}, 'a', this.value)`
-            });
-            const stepB = renderStepperCellHtml({
-                id: `${baseId}-b`,
-                val: s.b, placeholder: '-', min: 0, max: 20, disabled: false,
-                onStepUp: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'b', 1)`,
-                onStepDown: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'b', -1)`,
-                onInput: `handleZoneSetChange(${zoneId}, '${matchId}', ${sIdx}, 'b', this.value)`
-            });
-
-            const tbHtml = `
-                <div id="${baseId}-tb-wrap" class="${showTb ? '' : 'hidden '}mt-1 pt-1 border-t border-amber-400/30 flex items-center gap-1">
-                    <span class="text-[8px] font-extrabold text-amber-300 uppercase">${tbHint}</span>
-                    ${renderStepperCellHtml({
-                        id: `${baseId}-tbA`,
-                        val: s.tbA, placeholder: 'TB', min: 0, max: 30, disabled: false, isTb: true,
-                        onStepUp: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'tbA', 1)`,
-                        onStepDown: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'tbA', -1)`,
-                        onInput: `handleZoneSetChange(${zoneId}, '${matchId}', ${sIdx}, 'tbA', this.value)`
-                    })}
-                    <span class="text-amber-400 font-bold text-[10px]">:</span>
-                    ${renderStepperCellHtml({
-                        id: `${baseId}-tbB`,
-                        val: s.tbB, placeholder: 'TB', min: 0, max: 30, disabled: false, isTb: true,
-                        onStepUp: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'tbB', 1)`,
-                        onStepDown: `stepZoneSetScore(${zoneId}, '${matchId}', ${sIdx}, 'tbB', -1)`,
-                        onInput: `handleZoneSetChange(${zoneId}, '${matchId}', ${sIdx}, 'tbB', this.value)`
-                    })}
-                </div>
-            `;
-
-            return `
-                <div id="${baseId}-box" class="flex flex-col items-center bg-padel-card/90 px-2 py-1.5 rounded-lg border ${showTb ? 'border-amber-400/70' : 'border-slate-700'}">
-                    <div class="flex items-center gap-1">
-                        <span class="text-[9px] font-bold text-slate-400 mr-0.5">S${sIdx + 1}</span>
-                        ${stepA}
-                        <span class="text-slate-500 font-bold text-xs">:</span>
-                        ${stepB}
-                    </div>
-                    ${tbHtml}
-                </div>
-            `;
-        }
-
-        function renderDoublesZonesGrid() {
-            const container = document.getElementById('dbl-zones-grid');
-            const qualPerZone = state.dbl.qualRule === 'TOP4_EACH2_QF' ? 4 : 2;
-
-            container.innerHTML = state.dbl.zones.map(zone => {
-                const table = calculateZoneStandings(zone);
-                const matchesHtml = zone.matches.map((m, mIdx) => {
-                    const nameA = escapeHtml(state.dbl.pairs[m.pairA]);
-                    const nameB = escapeHtml(state.dbl.pairs[m.pairB]);
-                    const ev = evaluateMatchSets(m.sets);
-                    const winA = m.done && ev.winnerSide === 'A';
-                    const winB = m.done && ev.winnerSide === 'B';
-
-                    const setsInputs = m.sets.map((s, sIdx) =>
-                        renderZoneSetBlockHtml(s, sIdx, zone.id, m.id)
-                    ).join('');
-
-                    const statusBadge = m.done
-                        ? `<span id="z-badge-${zone.id}-${m.id}" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-check mr-1"></i>Confirmado</span>`
-                        : (ev.hasAnyScore
-                            ? `<span id="z-badge-${zone.id}-${m.id}" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Por confirmar</span>`
-                            : `<span id="z-badge-${zone.id}-${m.id}" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Pendiente</span>`);
-
-                    return `
-                        <div id="z-card-${zone.id}-${m.id}" class="rounded-xl bg-padel-dark/90 border ${m.done ? 'border-emerald-700/60' : 'border-slate-700/80'} px-3 py-2 space-y-2 text-xs">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-bold text-slate-500">#${mIdx + 1}</span>
-                                ${statusBadge}
-                            </div>
-                            <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                                <div class="w-full sm:flex-1 min-w-0 font-bold ${winA ? 'text-padel-accent' : 'text-white'} truncate">${nameA}</div>
-                                <div class="flex items-start gap-1.5 shrink-0 mx-auto">
-                                    ${setsInputs}
-                                </div>
-                                <div class="w-full sm:flex-1 min-w-0 sm:text-right font-bold ${winB ? 'text-padel-accent' : 'text-white'} truncate">${nameB}</div>
-                            </div>
-                            <div class="flex justify-end pt-1 border-t border-slate-800/80">
-                                <button type="button" id="z-btn-${zone.id}-${m.id}" onclick="confirmZoneMatchResult(${zone.id}, '${m.id}')" class="px-3 py-1 rounded-lg ${m.done ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-700/50' : 'bg-padel-accent hover:bg-padel-accentHover text-padel-dark'} font-extrabold text-[11px] transition cursor-pointer flex items-center gap-1">
-                                    <i class="fa-solid fa-check"></i> ${m.done ? 'Actualizar resultado' : 'Confirmar resultado'}
-                                </button>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-                const tableRowsHtml = table.map((row, idx) => {
-                    const pos = idx + 1;
-                    const qualifies = pos <= qualPerZone;
-                    const difStr = row.gdif > 0 ? `+${row.gdif}` : `${row.gdif}`;
-                    return `
-                        <tr class="${qualifies ? 'bg-emerald-500/10' : ''} border-b border-slate-800/70 text-xs">
-                            <td class="py-2 pl-2 pr-1 font-extrabold ${qualifies ? 'text-padel-accent' : 'text-slate-400'}">${pos}°</td>
-                            <td class="py-2 px-2 font-bold text-white truncate max-w-[130px]">${escapeHtml(row.name)}</td>
-                            <td class="py-2 px-1 text-center text-slate-300">${row.pj}</td>
-                            <td class="py-2 px-1 text-center text-slate-400">${row.pg}/${row.pe}/${row.pp}</td>
-                            <td class="py-2 px-1 text-center font-bold ${row.gdif > 0 ? 'text-padel-accent' : row.gdif < 0 ? 'text-rose-400' : 'text-slate-400'}">${difStr}</td>
-                            <td class="py-2 pl-1 pr-2 text-right font-black text-sky-300">${row.pts}</td>
-                        </tr>
-                    `;
-                }).join('');
-
-                return `
-                    <div class="bg-padel-card border border-slate-700/80 rounded-2xl p-4 shadow-xl space-y-4">
-                        <div class="flex items-center justify-between pb-2.5 border-b border-slate-700/80">
-                            <h3 class="font-extrabold text-base text-white flex items-center gap-2">
-                                <span class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center text-xs font-black">${String.fromCharCode(65 + zone.id)}</span>
-                                ${escapeHtml(zone.name)}
-                            </h3>
-                            <span class="text-[11px] text-emerald-300 font-semibold">
-                                ${zone.matches.filter(x => x.done).length}/${zone.matches.length} confirmados
-                            </span>
-                        </div>
-
-                        <div class="overflow-x-auto rounded-xl bg-padel-dark/70 border border-slate-800">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
-                                        <th class="py-1.5 pl-2 pr-1">#</th>
-                                        <th class="py-1.5 px-2">Dupla</th>
-                                        <th class="py-1.5 px-1 text-center">PJ</th>
-                                        <th class="py-1.5 px-1 text-center">G/E/P</th>
-                                        <th class="py-1.5 px-1 text-center">Dif</th>
-                                        <th class="py-1.5 pl-1 pr-2 text-right text-sky-300">Pts</th>
-                                    </tr>
-                                </thead>
-                                <tbody>${tableRowsHtml}</tbody>
-                            </table>
-                        </div>
-
-                        <div class="space-y-2">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Partidos de ${escapeHtml(zone.name)} (orden equilibrado)</div>
-                            ${matchesHtml}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function handleZoneSetChange(zoneId, matchId, setIndex, field, raw) {
-            const zone = state.dbl.zones.find(z => z.id === zoneId);
-            if (!zone) return;
-            const m = zone.matches.find(x => x.id === matchId);
-            if (!m || !m.sets[setIndex]) return;
-
-            if (raw === '') {
-                m.sets[setIndex][field] = null;
-            } else {
-                const maxVal = (field === 'tbA' || field === 'tbB') ? 30 : 20;
-                m.sets[setIndex][field] = Math.max(0, Math.min(maxVal, parseInt(raw, 10) || 0));
-            }
-
-            const showTb = isTiebreakThreshold(m.sets[setIndex].a, m.sets[setIndex].b);
-            if (!showTb) {
-                m.sets[setIndex].tbA = null;
-                m.sets[setIndex].tbB = null;
-            }
-
-            m.done = false;
-            saveState();
-
-            const baseId = `z-${zoneId}-${matchId}-s${setIndex}`;
-            const boxEl = document.getElementById(`${baseId}-box`);
-            const tbWrapEl = document.getElementById(`${baseId}-tb-wrap`);
-            const tbAEl = document.getElementById(`${baseId}-tbA`);
-            const tbBEl = document.getElementById(`${baseId}-tbB`);
-            if (boxEl) {
-                boxEl.className = `flex flex-col items-center bg-padel-card/90 px-2 py-1.5 rounded-lg border ${showTb ? 'border-amber-400/70' : 'border-slate-700'}`;
-            }
-            if (tbWrapEl) {
-                tbWrapEl.classList.toggle('hidden', !showTb);
-                if (!showTb) {
-                    if (tbAEl) tbAEl.value = '';
-                    if (tbBEl) tbBEl.value = '';
-                }
-            }
-
-            const ev = evaluateMatchSets(m.sets);
-            const badgeEl = document.getElementById(`z-badge-${zoneId}-${matchId}`);
-            const btnEl = document.getElementById(`z-btn-${zoneId}-${matchId}`);
-            if (badgeEl) {
-                badgeEl.className = ev.hasAnyScore
-                    ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                    : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
-                badgeEl.textContent = ev.hasAnyScore ? 'Por confirmar' : 'Pendiente';
-            }
-            if (btnEl) {
-                btnEl.className = 'px-3 py-1 rounded-lg bg-padel-accent hover:bg-padel-accentHover text-padel-dark font-extrabold text-[11px] transition cursor-pointer flex items-center gap-1';
-                btnEl.innerHTML = `<i class="fa-solid fa-check"></i> Confirmar resultado`;
-            }
-        }
-
-        function confirmZoneMatchResult(zoneId, matchId) {
-            const zone = state.dbl.zones.find(z => z.id === zoneId);
-            if (!zone) return;
-            const m = zone.matches.find(x => x.id === matchId);
-            if (!m) return;
-
-            const ev = evaluateMatchSets(m.sets);
-            if (!ev.hasAnyScore) {
-                showToast('Cargá al menos un resultado antes de confirmar.');
-                return;
-            }
-
-            m.done = true;
-            saveState();
-            renderDoublesUI();
-            showToast('Resultado confirmado en zona.');
-        }
-
-        function renderKnockoutBracket() {
-            const allZonesDone = isAllZoneMatchesDone();
-            document.getElementById('dbl-knockout-locked-box').classList.toggle('hidden', allZonesDone);
-            document.getElementById('dbl-bracket-container').classList.toggle('hidden', !allZonesDone);
-            if (!allZonesDone) return;
-
-            syncKnockoutBracketFromZones();
-
-            const renderRoundCards = (roundKey, matches, titlePrefix) => {
-                return matches.map(m => {
-                    const hasA = m.pairA !== null && m.pairA !== undefined;
-                    const hasB = m.pairB !== null && m.pairB !== undefined;
-                    const nameA = hasA ? escapeHtml(state.dbl.pairs[m.pairA]) : 'Por definir';
-                    const nameB = hasB ? escapeHtml(state.dbl.pairs[m.pairB]) : 'Por definir';
-                    const canPlay = hasA && hasB;
-                    const ev = evaluateMatchSets(m.sets);
-                    const winA = m.done && ev.winnerSide === 'A';
-                    const winB = m.done && ev.winnerSide === 'B';
-
-                    const setsRowsHtml = m.sets.map((s, sIdx) => {
-                        const showTb = isTiebreakThreshold(s.a, s.b);
-                        const tbLabel = state.dbl.tbRule === 'SUDDEN_7' ? 'TB (a 7)' : 'TB (dif 2)';
-                        const baseId = `ko-${roundKey}-${m.id}-s${sIdx}`;
-                        return `
-                            <div id="${baseId}-box" class="px-2.5 py-1.5 rounded-lg bg-padel-card/70 text-xs space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-extrabold text-slate-400 w-10">Set ${sIdx + 1}</span>
-                                    <div class="flex items-center gap-1.5">
-                                        ${renderStepperCellHtml({
-                                            id: `${baseId}-a`,
-                                            val: s.a, placeholder: '-', min: 0, max: 20, disabled: !canPlay,
-                                            onStepUp: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'a', 1)`,
-                                            onStepDown: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'a', -1)`,
-                                            onInput: `handleKnockoutSetChange('${roundKey}', '${m.id}', ${sIdx}, 'a', this.value)`
-                                        })}
-                                        <span class="text-slate-500 font-bold">:</span>
-                                        ${renderStepperCellHtml({
-                                            id: `${baseId}-b`,
-                                            val: s.b, placeholder: '-', min: 0, max: 20, disabled: !canPlay,
-                                            onStepUp: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'b', 1)`,
-                                            onStepDown: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'b', -1)`,
-                                            onInput: `handleKnockoutSetChange('${roundKey}', '${m.id}', ${sIdx}, 'b', this.value)`
-                                        })}
-                                    </div>
-                                </div>
-                                <div id="${baseId}-tb-wrap" class="${showTb ? '' : 'hidden '}pt-1 border-t border-amber-400/30 flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-extrabold text-amber-300">${tbLabel}</span>
-                                    <div class="flex items-center gap-1.5">
-                                        ${renderStepperCellHtml({
-                                            id: `${baseId}-tbA`,
-                                            val: s.tbA, placeholder: 'A', min: 0, max: 30, disabled: !canPlay, isTb: true,
-                                            onStepUp: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'tbA', 1)`,
-                                            onStepDown: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'tbA', -1)`,
-                                            onInput: `handleKnockoutSetChange('${roundKey}', '${m.id}', ${sIdx}, 'tbA', this.value)`
-                                        })}
-                                        <span class="text-amber-400 font-bold">:</span>
-                                        ${renderStepperCellHtml({
-                                            id: `${baseId}-tbB`,
-                                            val: s.tbB, placeholder: 'B', min: 0, max: 30, disabled: !canPlay, isTb: true,
-                                            onStepUp: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'tbB', 1)`,
-                                            onStepDown: `stepKnockoutSetScore('${roundKey}', '${m.id}', ${sIdx}, 'tbB', -1)`,
-                                            onInput: `handleKnockoutSetChange('${roundKey}', '${m.id}', ${sIdx}, 'tbB', this.value)`
-                                        })}
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
-
-                    const badgeText = m.done
-                        ? '<span class="text-emerald-400"><i class="fa-solid fa-check mr-1"></i>Confirmado</span>'
-                        : (!canPlay ? 'Esperando' : (ev.hasAnyScore ? '<span class="text-amber-300">Por confirmar</span>' : '<span class="text-padel-accent">Pendiente</span>'));
-
-                    return `
-                        <div class="rounded-xl bg-padel-dark border ${m.done ? 'border-emerald-700/50' : 'border-slate-700'} p-3 space-y-2">
-                            <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-400">
-                                <span>${titlePrefix} ${m.matchNumber}</span>
-                                <span id="ko-badge-${roundKey}-${m.id}">${badgeText}</span>
-                            </div>
-
-                            <div class="space-y-1 text-xs">
-                                <div class="px-2.5 py-1.5 rounded-lg font-bold truncate ${winA ? 'bg-padel-accent/15 text-padel-accent border border-padel-accent/40' : (hasA ? 'bg-padel-card/40 text-white' : 'text-slate-500')}">
-                                    ${nameA}
-                                </div>
-                                <div class="px-2.5 py-1.5 rounded-lg font-bold truncate ${winB ? 'bg-padel-accent/15 text-padel-accent border border-padel-accent/40' : (hasB ? 'bg-padel-card/40 text-white' : 'text-slate-500')}">
-                                    ${nameB}
-                                </div>
-                            </div>
-
-                            <div class="space-y-1.5 pt-1">
-                                ${setsRowsHtml}
-                            </div>
-
-                            ${canPlay ? `
-                                <button type="button" id="ko-btn-${roundKey}-${m.id}" onclick="confirmKnockoutMatchResult('${roundKey}', '${m.id}')" class="w-full py-1.5 rounded-lg ${m.done ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-700/50' : 'bg-padel-accent hover:bg-padel-accentHover text-padel-dark'} font-extrabold text-[11px] transition cursor-pointer flex items-center justify-center gap-1">
-                                    <i class="fa-solid fa-check"></i> ${m.done ? 'Actualizar resultado' : 'Confirmar resultado'}
-                                </button>
-                            ` : ''}
-                        </div>
-                    `;
-                }).join('');
-            };
-
-            document.getElementById('dbl-qf-container').innerHTML = renderRoundCards('qf', state.dbl.knockout.qf, 'Cuarto');
-            document.getElementById('dbl-sf-container').innerHTML = renderRoundCards('sf', state.dbl.knockout.sf, 'Semi');
-            document.getElementById('dbl-f-container').innerHTML = renderRoundCards('f', state.dbl.knockout.f, 'Final');
-
-            const fin = state.dbl.knockout.f[0];
-            const evFin = fin ? evaluateMatchSets(fin.sets) : { hasAnyScore: false };
-            const champBanner = document.getElementById('dbl-champion-banner');
-            if (fin && fin.done && evFin.hasAnyScore && (evFin.winnerSide === 'A' || evFin.winnerSide === 'B')) {
-                const champId = evFin.winnerSide === 'A' ? fin.pairA : fin.pairB;
-                document.getElementById('dbl-champion-name').textContent = state.dbl.pairs[champId] || '';
-                champBanner.classList.remove('hidden');
-            } else {
-                champBanner.classList.add('hidden');
-            }
-        }
-
-        function handleKnockoutSetChange(roundKey, matchId, setIndex, field, raw) {
-            const round = state.dbl.knockout[roundKey];
-            if (!round) return;
-            const m = round.find(x => x.id === matchId);
-            if (!m || !m.sets[setIndex]) return;
-
-            if (raw === '') {
-                m.sets[setIndex][field] = null;
-            } else {
-                const maxVal = (field === 'tbA' || field === 'tbB') ? 30 : 20;
-                m.sets[setIndex][field] = Math.max(0, Math.min(maxVal, parseInt(raw, 10) || 0));
-            }
-
-            const showTb = isTiebreakThreshold(m.sets[setIndex].a, m.sets[setIndex].b);
-            if (!showTb) {
-                m.sets[setIndex].tbA = null;
-                m.sets[setIndex].tbB = null;
-            }
-
-            m.done = false;
-            saveState();
-
-            const baseId = `ko-${roundKey}-${matchId}-s${setIndex}`;
-            const tbWrapEl = document.getElementById(`${baseId}-tb-wrap`);
-            const tbAEl = document.getElementById(`${baseId}-tbA`);
-            const tbBEl = document.getElementById(`${baseId}-tbB`);
-            if (tbWrapEl) {
-                tbWrapEl.classList.toggle('hidden', !showTb);
-                if (!showTb) {
-                    if (tbAEl) tbAEl.value = '';
-                    if (tbBEl) tbBEl.value = '';
-                }
-            }
-
-            const ev = evaluateMatchSets(m.sets);
-            const badgeEl = document.getElementById(`ko-badge-${roundKey}-${matchId}`);
-            const btnEl = document.getElementById(`ko-btn-${roundKey}-${matchId}`);
-            if (badgeEl) {
-                badgeEl.innerHTML = ev.hasAnyScore
-                    ? '<span class="text-amber-300">Por confirmar</span>'
-                    : '<span class="text-padel-accent">Pendiente</span>';
-            }
-            if (btnEl) {
-                btnEl.className = 'w-full py-1.5 rounded-lg bg-padel-accent hover:bg-padel-accentHover text-padel-dark font-extrabold text-[11px] transition cursor-pointer flex items-center justify-center gap-1';
-                btnEl.innerHTML = `<i class="fa-solid fa-check"></i> Confirmar resultado`;
-            }
-        }
-
-        function confirmKnockoutMatchResult(roundKey, matchId) {
-            const round = state.dbl.knockout[roundKey];
-            if (!round) return;
-            const m = round.find(x => x.id === matchId);
-            if (!m) return;
-
-            const ev = evaluateMatchSets(m.sets);
-            if (!ev.hasAnyScore) {
-                showToast('Cargá al menos un resultado antes de confirmar.');
-                return;
-            }
-
-            m.done = true;
-            syncKnockoutBracketFromZones();
-            saveState();
-            renderKnockoutBracket();
-            showToast('Resultado confirmado en llave.');
-        }
-
-        // =========================================================
-        // MODALES COMPARTIDOS: RESPALDO, WHATSAPP Y REINICIO
-        // =========================================================
-        function openBackupModal() {
-            document.getElementById('backup-export-text').value = JSON.stringify(state);
-            document.getElementById('backup-import-text').value = '';
-            document.getElementById('backup-modal').classList.remove('hidden');
-        }
-        function closeBackupModal() { document.getElementById('backup-modal').classList.add('hidden'); }
-        function copyBackupCode() {
-            const el = document.getElementById('backup-export-text');
-            el.select(); document.execCommand('copy'); showToast('Respaldo copiado.');
-        }
-        function importBackupCode() {
-            const raw = document.getElementById('backup-import-text').value.trim();
-            if (!raw) return;
-            try {
-                const parsed = JSON.parse(raw);
-                if (!parsed || (!parsed.ind && !parsed.dbl)) { showToast('Código no válido.'); return; }
-                state = {
-                    ...state, ...parsed,
-                    ind: { ...state.ind, ...(parsed.ind || {}) },
-                    dbl: { ...state.dbl, ...(parsed.dbl || {}), knockout: { ...state.dbl.knockout, ...((parsed.dbl && parsed.dbl.knockout) || {}) } }
-                };
-                indScoreDrafts = {};
-                saveState(); closeBackupModal();
-                if (state.activeMode === 'doubles' && state.dbl.started) showDoublesView();
-                else if (state.activeMode === 'individual' && state.ind.started) { fillIndFreeCourts(); showIndividualView(); }
-                else showSetupView();
-                showToast('¡Torneo restaurado!');
-            } catch (e) { showToast('Error al importar respaldo.'); }
-        }
-
-        function formatKnockoutMatchForWhatsApp(m, labelPrefix) {
-            const hasA = m.pairA !== null && m.pairA !== undefined;
-            const hasB = m.pairB !== null && m.pairB !== undefined;
-            const nameA = hasA ? state.dbl.pairs[m.pairA] : 'Por definir';
-            const nameB = hasB ? state.dbl.pairs[m.pairB] : 'Por definir';
-            const ev = evaluateMatchSets(m.sets);
-
-            const setParts = [];
-            (m.sets || []).forEach((s, idx) => {
-                const evS = evaluateSingleSet(s);
-                if (evS.hasScore) {
-                    let st = `${evS.a}-${evS.b}`;
-                    if (evS.needsTb && s.tbA !== null && s.tbA !== undefined && s.tbA !== '' && s.tbB !== null && s.tbB !== undefined && s.tbB !== '') {
-                        st += ` (TB ${s.tbA}-${s.tbB})`;
-                    }
-                    setParts.push(`S${idx + 1}: ${st}`);
-                }
-            });
-
-            if (!m.done || !ev.hasAnyScore) {
-                return `• ${labelPrefix} ${m.matchNumber}: ${nameA} vs ${nameB} _(pendiente)_\n`;
-            }
-
-            const scoreStr = setParts.join(' / ');
-            const winnerName = ev.winnerSide === 'A' ? nameA : (ev.winnerSide === 'B' ? nameB : null);
-            const winSuffix = winnerName ? ` — Ganó *${winnerName}*` : '';
-            return `• ${labelPrefix} ${m.matchNumber}: *${nameA}* vs *${nameB}* (${scoreStr})${winSuffix}\n`;
-        }
-
-        function copyWhatsAppSummary() {
-            let text = '';
-            if (state.activeMode === 'doubles' && state.dbl.started) {
-                text = `🎾 *TORNEO DE DUPLAS (${state.dbl.pairsCount} PAREJAS)* 🎾\n_${getMatchFormatSummaryString(state.dbl)}_\n\n`;
-                state.dbl.zones.forEach(z => {
-                    const rows = calculateZoneStandings(z);
-                    text += `*${z.name}*\n`;
-                    rows.forEach((r, idx) => {
-                        const difStr = r.gdif > 0 ? `+${r.gdif}` : `${r.gdif}`;
-                        text += `${idx + 1}. *${r.name}* — Pts: *${r.pts}* (Dif games: ${difStr})\n`;
-                    });
-                    text += `\n`;
-                });
-
-                const startsAtSemi = state.dbl.qualRule === 'TOP2_EACH2_SEMI';
-                const qf = state.dbl.knockout?.qf || [];
-                const sf = state.dbl.knockout?.sf || [];
-                const fin = state.dbl.knockout?.f || [];
-
-                const hasAnyKnockoutActivity = (!startsAtSemi && qf.some(m => m.done || evaluateMatchSets(m.sets).hasAnyScore))
-                    || sf.some(m => m.done || evaluateMatchSets(m.sets).hasAnyScore)
-                    || fin.some(m => m.done || evaluateMatchSets(m.sets).hasAnyScore)
-                    || isAllZoneMatchesDone();
-
-                if (hasAnyKnockoutActivity) {
-                    text += `🔥 *FASES FINALES* 🔥\n`;
-                    if (!startsAtSemi && qf.length > 0) {
-                        text += `*Cuartos de Final*\n`;
-                        qf.forEach(m => { text += formatKnockoutMatchForWhatsApp(m, 'CF'); });
-                        text += `\n`;
-                    }
-                    if (sf.length > 0) {
-                        text += `*Semifinales*\n`;
-                        sf.forEach(m => { text += formatKnockoutMatchForWhatsApp(m, 'SF'); });
-                        text += `\n`;
-                    }
-                    if (fin.length > 0) {
-                        text += `*Gran Final*\n`;
-                        fin.forEach(m => { text += formatKnockoutMatchForWhatsApp(m, 'Final'); });
-                        text += `\n`;
-                    }
-                }
-
-                const finalMatch = fin[0];
-                const evFin = finalMatch ? evaluateMatchSets(finalMatch.sets) : { hasAnyScore: false };
-                if (finalMatch && finalMatch.done && evFin.hasAnyScore && (evFin.winnerSide === 'A' || evFin.winnerSide === 'B')) {
-                    const champ = state.dbl.pairs[evFin.winnerSide === 'A' ? finalMatch.pairA : finalMatch.pairB];
-                    text += `🏆 *CAMPEONES:* ${champ}\n`;
-                }
-            } else {
-                const rows = calculateIndStandings();
-                text = `🎾 *AMERICANO INDIVIDUAL (${state.ind.players.length} JUGADORES)* 🎾\n\n`;
-                rows.forEach((p, idx) => {
-                    const difStr = p.dif > 0 ? `+${p.dif}` : `${p.dif}`;
-                    text += `${idx + 1}. *${p.name}* | Dif: *${difStr}* (PF: ${p.pf} / PC: ${p.pc})\n`;
-                });
-            }
-            const ta = document.createElement('textarea');
-            ta.value = text.trim(); ta.style.position = 'fixed'; ta.style.opacity = '0';
-            document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-            showToast('¡Resumen copiado para WhatsApp!');
-        }
-
-        function openResetModal() { document.getElementById('reset-confirm-input').value = ''; checkResetConfirmInput(''); document.getElementById('reset-modal').classList.remove('hidden'); }
-        function closeResetModal() { document.getElementById('reset-modal').classList.add('hidden'); }
-        function checkResetConfirmInput(val) {
-            const btn = document.getElementById('btn-confirm-reset');
-            if (val.trim().toUpperCase() === 'REINICIAR') {
-                btn.disabled = false;
-                btn.className = 'px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold transition cursor-pointer';
-            } else {
-                btn.disabled = true;
-                btn.className = 'px-4 py-2.5 rounded-xl bg-rose-600/40 text-rose-200/50 cursor-not-allowed text-sm font-bold transition';
-            }
-        }
-        function confirmResetTournament() {
-            closeResetModal();
-            indScoreDrafts = {};
-            if (state.activeMode === 'doubles') {
-                state.dbl.exportTitle = '';
-                state.dbl.started = false;
-                state.dbl.zones = [];
-                state.dbl.knockout = {
-                    qf: createEmptyKnockoutRound('qf', 4, state.dbl.setsMode),
-                    sf: createEmptyKnockoutRound('sf', 2, state.dbl.setsMode),
-                    f: createEmptyKnockoutRound('f', 1, state.dbl.setsMode)
-                };
-            } else {
-                state.ind.exportTitle = '';
-                state.ind.started = false;
-                state.ind.matches = [];
-            }
-            saveState(); updateIndConfigUI(); renderIndPlayerInputs(); updateDblConfigUI(); renderDblPairsInputs(); showSetupView(); showToast('Listo para armar un nuevo torneo.');
-        }
-
-        // =========================================================
-        // EXPORTACIÓN A EXCEL (RESULTADOS + NIVELACIÓN)
-        // =========================================================
-        const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
-        let excelLibPromise = null;
-
-        function loadExcelLib() {
-            if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
-            if (!excelLibPromise) {
-                excelLibPromise = new Promise((resolve, reject) => {
-                    const sc = document.createElement('script');
-                    sc.src = EXCELJS_URL;
-                    sc.async = true;
-                    sc.onload = () => window.ExcelJS ? resolve(window.ExcelJS) : reject(new Error('ExcelJS no disponible'));
-                    sc.onerror = () => { excelLibPromise = null; sc.remove(); reject(new Error('No se pudo cargar ExcelJS')); };
-                    document.head.appendChild(sc);
-                });
-            }
-            return excelLibPromise;
-        }
-
-        function isCurrentTournamentFinished() {
-            if (state.activeMode === 'doubles') return state.dbl.started && isAllZoneMatchesDone() && isFinalDone();
-            return state.ind.started && state.ind.matches.length > 0 && state.ind.matches.every(m => m.status === 'DONE');
-        }
-
-        function getTodayIsoDate() {
-            const d = new Date();
-            const pad = n => String(n).padStart(2, '0');
-            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-        }
-
-        function openExportModal() {
-            const modeState = state.activeMode === 'doubles' ? state.dbl : state.ind;
-            document.getElementById('export-title-input').value = modeState.exportTitle || '';
-            document.getElementById('export-date-input').value = getTodayIsoDate();
-            document.getElementById('export-unfinished-note').classList.toggle('hidden', isCurrentTournamentFinished());
-            document.getElementById('export-modal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('export-title-input').focus(), 50);
-            loadExcelLib().catch(() => {});
-        }
-        function closeExportModal() { document.getElementById('export-modal').classList.add('hidden'); }
-
-        function splitPairName(name) {
-            const str = (name || '').trim();
-            const parts = str.split(/\s*\/\s*|\s+-\s+|\s+y\s+|\s*&\s*/i).map(x => x.trim()).filter(Boolean);
-            if (parts.length === 2) return parts;
-            return [str, ''];
-        }
-
-        function formatSetsForExport(sets) {
-            const parts = [];
-            (sets || []).forEach(s => {
-                const ev = evaluateSingleSet(s);
-                if (!ev.hasScore) return;
-                let txt = `${ev.a}-${ev.b}`;
-                if (ev.needsTb && ev.tbA !== undefined && ev.tbB !== undefined) txt += ` (${ev.tbA}-${ev.tbB})`;
-                parts.push(txt);
-            });
-            return parts.join(' / ');
-        }
-
-        function formatDateEs(iso) {
-            if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
-            const [y, m, d] = iso.split('-');
-            return `${d}/${m}/${y}`;
-        }
-
-        function getKnockoutWinnerId(m) {
-            if (!m || !m.done) return null;
-            const ev = evaluateMatchSets(m.sets);
-            if (!ev.hasAnyScore) return null;
-            if (ev.winnerSide === 'A') return m.pairA;
-            if (ev.winnerSide === 'B') return m.pairB;
-            return null;
-        }
-
-        function getDoublesFinalRanking() {
-            const startsAtSemi = state.dbl.qualRule === 'TOP2_EACH2_SEMI';
-            const ko = state.dbl.knockout || {};
-            const zoneInfo = {};
-            state.dbl.zones.forEach(z => {
-                calculateZoneStandings(z).forEach((r, idx) => {
-                    zoneInfo[r.pairId] = { ...r, zoneName: z.name, zonePos: idx + 1 };
-                });
-            });
-
-            const stage = {};
-            const mark = (matches, level) => (matches || []).forEach(m => {
-                [m.pairA, m.pairB].forEach(p => {
-                    if (p !== null && p !== undefined) stage[p] = Math.max(stage[p] || 0, level);
-                });
-            });
-            if (!startsAtSemi) mark(ko.qf, 1);
-            mark(ko.sf, 2);
-            mark(ko.f, 3);
-            const fin = (ko.f || [])[0];
-            const champId = getKnockoutWinnerId(fin);
-            if (champId !== null && champId !== undefined) stage[champId] = 4;
-
-            const allZonesDone = isAllZoneMatchesDone();
-            const labelFor = (lvl) => {
-                if (lvl === 4) return 'Campeón';
-                if (lvl === 3) return fin && fin.done ? 'Subcampeón' : 'Finalista';
-                if (lvl === 2) return 'Semifinalista';
-                if (lvl === 1) return 'Cuartos de final';
-                return allZonesDone ? 'Fase de zonas' : 'Zonas (en curso)';
-            };
-
-            const rows = state.dbl.pairs.map((name, pairId) => {
-                const zi = zoneInfo[pairId] || { pj: 0, pg: 0, pe: 0, pp: 0, sg: 0, sp: 0, sdif: 0, gf: 0, gc: 0, gdif: 0, pts: 0, zoneName: '', zonePos: 99 };
-                const lvl = stage[pairId] || 0;
-                return { pairId, name, level: lvl, instance: labelFor(lvl), ...zi };
-            });
-
-            rows.sort((a, b) =>
-                b.level - a.level ||
-                a.zonePos - b.zonePos ||
-                b.pts - a.pts ||
-                b.sdif - a.sdif ||
-                b.gdif - a.gdif ||
-                b.gf - a.gf ||
-                a.name.localeCompare(b.name)
-            );
-
-            // Posiciones compartidas para las instancias eliminatorias (ej. 3° para ambos semifinalistas)
-            rows.forEach((r, idx) => {
-                if (r.level > 0) {
-                    r.pos = rows.filter(x => x.level > r.level).length + 1;
-                } else {
-                    r.pos = idx + 1;
-                }
-            });
-            return rows;
-        }
-
-        const XL_COLORS = { dark: 'FF0F2942', accent: 'FFA3E635', gold: 'FFFDE68A', silver: 'FFE2E8F0', bronze: 'FFFED7AA', zebra: 'FFF1F5F9', fillIn: 'FFFFFBEB', border: 'FFCBD5E1' };
-
-        function xlAddTitleBlock(ws, title, subtitle, colCount) {
-            ws.mergeCells(1, 1, 1, colCount);
-            const t = ws.getCell(1, 1);
-            t.value = title;
-            t.font = { bold: true, size: 16, color: { argb: XL_COLORS.dark } };
-            t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_COLORS.accent } };
-            t.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-            ws.getRow(1).height = 28;
-
-            ws.mergeCells(2, 1, 2, colCount);
-            const st = ws.getCell(2, 1);
-            st.value = subtitle;
-            st.font = { italic: true, size: 10, color: { argb: 'FF475569' } };
-            st.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-            ws.getRow(2).height = 18;
-        }
-
-        function xlAddTable(ws, startRow, headers, rows, opts = {}) {
-            const headerRow = ws.getRow(startRow);
-            headers.forEach((h, i) => {
-                const c = headerRow.getCell(i + 1);
-                c.value = h;
-                c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_COLORS.dark } };
-                c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-                c.border = { bottom: { style: 'thin', color: { argb: XL_COLORS.border } } };
-            });
-            headerRow.height = 22;
-
-            rows.forEach((vals, rIdx) => {
-                const row = ws.getRow(startRow + 1 + rIdx);
-                vals.forEach((v, cIdx) => {
-                    const c = row.getCell(cIdx + 1);
-                    c.value = v;
-                    c.border = {
-                        top: { style: 'hair', color: { argb: XL_COLORS.border } },
-                        bottom: { style: 'hair', color: { argb: XL_COLORS.border } },
-                        left: { style: 'hair', color: { argb: XL_COLORS.border } },
-                        right: { style: 'hair', color: { argb: XL_COLORS.border } }
-                    };
-                    const align = (opts.leftCols || []).includes(cIdx) ? 'left' : 'center';
-                    c.alignment = { vertical: 'middle', horizontal: align };
-                    let fill = rIdx % 2 === 1 ? XL_COLORS.zebra : null;
-                    if (opts.rowFill) fill = opts.rowFill(rIdx) || fill;
-                    if ((opts.fillInCols || []).includes(cIdx)) fill = XL_COLORS.fillIn;
-                    if (fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } };
-                    if ((opts.boldCols || []).includes(cIdx)) c.font = { bold: true };
-                    if ((opts.signedCols || []).includes(cIdx) && typeof v === 'number') c.numFmt = '+0;-0;0';
-                });
-            });
-            return startRow + 1 + rows.length;
-        }
-
-        function xlSetWidths(ws, widths) {
-            widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-        }
-
-        function buildDoublesWorkbook(ExcelJS, title, dateIso) {
-            const wb = new ExcelJS.Workbook();
-            wb.creator = 'Pádel Pro';
-            wb.created = new Date();
-            const dateStr = formatDateEs(dateIso);
-            const finished = isCurrentTournamentFinished();
-            const baseSub = `Torneo de ${state.dbl.pairsCount} duplas • ${state.dbl.zonesCount} zonas • ${getMatchFormatSummaryString(state.dbl)}${dateStr ? ' • ' + dateStr : ''}${finished ? '' : ' • (torneo en curso)'}`;
-
-            // --- Hoja 1: Posiciones finales y nivelación ---
-            const ranking = getDoublesFinalRanking();
-            const ws = wb.addWorksheet('Posiciones y nivelación', { views: [{ state: 'frozen', ySplit: 4 }] });
-            const headers = ['Pos.', 'Dupla', 'Jugador 1', 'Jugador 2', 'Instancia alcanzada', 'Zona', 'Pos. zona', 'PJ', 'PG', 'PP', 'Dif. sets', 'Dif. games', 'Pts', 'Cat. J1', 'Cat. J2', 'Suma', 'Nivelación / Observaciones'];
-            xlAddTitleBlock(ws, title, baseSub, headers.length);
-            const firstDataRow = 5;
-            const data = ranking.map((r, idx) => {
-                const [j1, j2] = splitPairName(r.name);
-                const rowNum = firstDataRow + idx;
-                return [
-                    r.pos, r.name, j1, j2, r.instance, r.zoneName, r.zonePos === 99 ? '' : r.zonePos,
-                    r.pj, r.pg, r.pp, r.sdif, r.gdif, r.pts,
-                    null, null,
-                    { formula: `IF(AND(ISNUMBER(N${rowNum}),ISNUMBER(O${rowNum})),N${rowNum}+O${rowNum},"")` },
-                    null
-                ];
-            });
-            xlAddTable(ws, 4, headers, data, {
-                leftCols: [1, 2, 3, 4, 16],
-                boldCols: [0, 1, 4],
-                fillInCols: [13, 14, 16],
-                signedCols: [10, 11],
-                rowFill: (i) => ranking[i].level === 4 ? XL_COLORS.gold : ranking[i].level === 3 ? XL_COLORS.silver : ranking[i].level === 2 ? XL_COLORS.bronze : null
-            });
-            xlSetWidths(ws, [6, 28, 16, 16, 18, 10, 9, 5, 5, 5, 9, 10, 6, 8, 8, 7, 32]);
-            const noteRow = firstDataRow + ranking.length + 1;
-            ws.mergeCells(noteRow, 1, noteRow, headers.length);
-            const note = ws.getCell(noteRow, 1);
-            note.value = 'Completá las columnas amarillas (Cat. J1 / Cat. J2) con la categoría de cada jugador: la columna "Suma" se calcula sola. Usá "Nivelación / Observaciones" para anotar ascensos o descensos de categoría.';
-            note.font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
-            note.alignment = { wrapText: true, vertical: 'top' };
-            ws.getRow(noteRow).height = 30;
-
-            // --- Hoja 2: Tablas de zonas ---
-            const wz = wb.addWorksheet('Zonas');
-            const zHeaders = ['Pos.', 'Dupla', 'PJ', 'PG', 'PE', 'PP', 'Sets G', 'Sets P', 'Dif. sets', 'Games F', 'Games C', 'Dif. games', 'Pts'];
-            xlAddTitleBlock(wz, `${title} — Zonas`, `Puntos: ganado ${state.dbl.ptsWin} • empate ${state.dbl.ptsDraw} • perdido ${state.dbl.ptsLoss}`, zHeaders.length);
-            let r = 4;
-            state.dbl.zones.forEach(z => {
-                wz.mergeCells(r, 1, r, zHeaders.length);
-                const zc = wz.getCell(r, 1);
-                zc.value = z.name;
-                zc.font = { bold: true, size: 12, color: { argb: XL_COLORS.dark } };
-                zc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9F99D' } };
-                r++;
-                const rows = calculateZoneStandings(z).map((row, idx) => [idx + 1, row.name, row.pj, row.pg, row.pe, row.pp, row.sg, row.sp, row.sdif, row.gf, row.gc, row.gdif, row.pts]);
-                r = xlAddTable(wz, r, zHeaders, rows, { leftCols: [1], boldCols: [1, 12], signedCols: [8, 11] }) + 1;
-            });
-            xlSetWidths(wz, [6, 28, 5, 5, 5, 5, 7, 7, 9, 9, 9, 10, 6]);
-
-            // --- Hoja 3: Todos los partidos ---
-            const wp = wb.addWorksheet('Partidos', { views: [{ state: 'frozen', ySplit: 4 }] });
-            const pHeaders = ['Fase', 'Partido', 'Dupla A', 'Dupla B', 'Resultado', 'Sets A', 'Sets B', 'Games A', 'Games B', 'Ganador', 'Estado'];
-            xlAddTitleBlock(wp, `${title} — Partidos`, baseSub, pHeaders.length);
-            const pRows = [];
-            const pushMatch = (fase, label, m) => {
-                const hasA = m.pairA !== null && m.pairA !== undefined;
-                const hasB = m.pairB !== null && m.pairB !== undefined;
-                const ev = evaluateMatchSets(m.sets);
-                const nameA = hasA ? state.dbl.pairs[m.pairA] : 'Por definir';
-                const nameB = hasB ? state.dbl.pairs[m.pairB] : 'Por definir';
-                let winner = '';
-                if (m.done && ev.hasAnyScore) winner = ev.winnerSide === 'A' ? nameA : ev.winnerSide === 'B' ? nameB : 'Empate';
-                pRows.push([
-                    fase, label, nameA, nameB, formatSetsForExport(m.sets),
-                    ev.hasAnyScore ? ev.setsA : '', ev.hasAnyScore ? ev.setsB : '',
-                    ev.hasAnyScore ? ev.gamesA : '', ev.hasAnyScore ? ev.gamesB : '',
-                    winner, m.done ? 'Confirmado' : 'Pendiente'
-                ]);
-            };
-            state.dbl.zones.forEach(z => z.matches.forEach((m, idx) => pushMatch(z.name, `${idx + 1}`, m)));
-            const ko = state.dbl.knockout || {};
-            if (state.dbl.qualRule !== 'TOP2_EACH2_SEMI') (ko.qf || []).forEach(m => pushMatch('Cuartos de final', `CF ${m.matchNumber}`, m));
-            (ko.sf || []).forEach(m => pushMatch('Semifinal', `SF ${m.matchNumber}`, m));
-            (ko.f || []).forEach(m => pushMatch('Final', 'Final', m));
-            xlAddTable(wp, 4, pHeaders, pRows, { leftCols: [0, 2, 3, 9], boldCols: [9] });
-            xlSetWidths(wp, [16, 9, 26, 26, 22, 7, 7, 8, 8, 26, 12]);
-
-            return wb;
-        }
-
-        function buildIndividualWorkbook(ExcelJS, title, dateIso) {
-            const wb = new ExcelJS.Workbook();
-            wb.creator = 'Pádel Pro';
-            wb.created = new Date();
-            const dateStr = formatDateEs(dateIso);
-            const finished = isCurrentTournamentFinished();
-            const baseSub = `Americano individual • ${state.ind.players.length} jugadores${dateStr ? ' • ' + dateStr : ''}${finished ? '' : ' • (torneo en curso)'}`;
-
-            const wins = state.ind.players.map(() => ({ pg: 0, pe: 0, pp: 0 }));
-            state.ind.matches.forEach(m => {
-                if (m.status !== 'DONE' || m.scoreA === null || m.scoreB === null) return;
-                const resA = m.scoreA > m.scoreB ? 'pg' : m.scoreA < m.scoreB ? 'pp' : 'pe';
-                const resB = resA === 'pg' ? 'pp' : resA === 'pp' ? 'pg' : 'pe';
-                m.teamA.forEach(i => wins[i][resA]++);
-                m.teamB.forEach(i => wins[i][resB]++);
-            });
-
-            const standings = calculateIndStandings();
-            const ws = wb.addWorksheet('Ranking y nivelación', { views: [{ state: 'frozen', ySplit: 4 }] });
-            const headers = ['Pos.', 'Jugador', 'PJ', 'PG', 'PE', 'PP', 'Puntos a favor', 'Puntos en contra', 'Diferencia', 'Categoría', 'Nivelación / Observaciones'];
-            xlAddTitleBlock(ws, title, baseSub, headers.length);
-            const data = standings.map((p, idx) => [idx + 1, p.name, p.pj, wins[p.idx].pg, wins[p.idx].pe, wins[p.idx].pp, p.pf, p.pc, p.dif, null, null]);
-            xlAddTable(ws, 4, headers, data, {
-                leftCols: [1, 10],
-                boldCols: [0, 1, 8],
-                fillInCols: [9, 10],
-                signedCols: [8],
-                rowFill: (i) => i === 0 ? XL_COLORS.gold : i === 1 ? XL_COLORS.silver : i === 2 ? XL_COLORS.bronze : null
-            });
-            xlSetWidths(ws, [6, 24, 5, 5, 5, 5, 10, 10, 10, 10, 32]);
-            const noteRow = 5 + standings.length + 1;
-            ws.mergeCells(noteRow, 1, noteRow, headers.length);
-            const note = ws.getCell(noteRow, 1);
-            note.value = 'Completá las columnas amarillas con la categoría de cada jugador y anotá ascensos o descensos en "Nivelación / Observaciones".';
-            note.font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
-            note.alignment = { wrapText: true, vertical: 'top' };
-            ws.getRow(noteRow).height = 24;
-
-            const wp = wb.addWorksheet('Partidos', { views: [{ state: 'frozen', ySplit: 4 }] });
-            const pHeaders = ['Partido', 'Pareja A', 'Pareja B', 'Puntos A', 'Puntos B', 'Ganadores', 'Estado'];
-            xlAddTitleBlock(wp, `${title} — Partidos`, baseSub, pHeaders.length);
-            const teamName = (team) => team.map(i => state.ind.players[i]).join(' / ');
-            const pRows = [...state.ind.matches]
-                .sort((a, b) => (a.completedOrder || 9999) - (b.completedOrder || 9999) || a.matchNumber - b.matchNumber)
-                .map((m, idx) => {
-                    const done = m.status === 'DONE' && m.scoreA !== null && m.scoreB !== null;
-                    const nameA = teamName(m.teamA);
-                    const nameB = teamName(m.teamB);
-                    const winner = done ? (m.scoreA > m.scoreB ? nameA : m.scoreB > m.scoreA ? nameB : 'Empate') : '';
-                    return [idx + 1, nameA, nameB, done ? m.scoreA : '', done ? m.scoreB : '', winner, done ? 'Jugado' : 'Pendiente'];
-                });
-            xlAddTable(wp, 4, pHeaders, pRows, { leftCols: [1, 2, 5], boldCols: [5] });
-            xlSetWidths(wp, [9, 28, 28, 9, 9, 28, 11]);
-
-            return wb;
-        }
-
-        function sanitizeFileName(str) {
-            return (str || '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
-        }
-
-        async function downloadResultsExcel() {
-            const isDbl = state.activeMode === 'doubles';
-            if ((isDbl && !state.dbl.started) || (!isDbl && !state.ind.started)) { showToast('No hay un torneo en curso.'); return; }
-
-            const rawTitle = document.getElementById('export-title-input').value.trim();
-            const dateIso = document.getElementById('export-date-input').value;
-            const defaultTitle = isDbl ? `Torneo de Duplas (${state.dbl.pairsCount} parejas)` : `Americano Individual (${state.ind.players.length} jugadores)`;
-            const title = rawTitle || defaultTitle;
-
-            if (isDbl) state.dbl.exportTitle = rawTitle; else state.ind.exportTitle = rawTitle;
-            saveState();
-
-            const btn = document.getElementById('btn-export-download');
-            const btnLabel = btn.querySelector('span');
-            btn.disabled = true;
-            btnLabel.textContent = 'Generando...';
-            try {
-                const ExcelJS = await loadExcelLib();
-                const wb = isDbl ? buildDoublesWorkbook(ExcelJS, title, dateIso) : buildIndividualWorkbook(ExcelJS, title, dateIso);
-                const buffer = await wb.xlsx.writeBuffer();
-                const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                const fileName = `${sanitizeFileName(title) || 'Resultados'}${dateIso ? ' - ' + dateIso : ''}.xlsx`;
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = fileName;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 2000);
-                closeExportModal();
-                showToast('¡Excel descargado!');
-            } catch (e) {
-                showToast('No se pudo generar el Excel. Revisá tu conexión e intentá de nuevo.');
-            } finally {
-                btn.disabled = false;
-                btnLabel.textContent = 'Descargar Excel';
-            }
-        }
-
-        function shuffleArray(arr) {
-            const copy = [...arr];
-            for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
-            return copy;
-        }
-        function escapeHtml(str) {
-            if (!str) return '';
-            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-        }
-        function showToast(msg) {
-            const c = document.getElementById('toast-container');
-            const t = document.createElement('div');
-            t.className = 'toast-enter pointer-events-auto bg-slate-900 border border-padel-accent/60 text-white px-4 py-3 rounded-xl shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2';
-            t.innerHTML = `<i class="fa-solid fa-circle-check text-padel-accent"></i><span>${escapeHtml(msg)}</span>`;
-            c.appendChild(t);
-            setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s ease'; setTimeout(() => t.remove(), 300); }, 2600);
-        }
-    </script>
+    <script src="js/logic.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/individual.js"></script>
+    <script src="js/doubles.js"></script>
+    <script src="js/excel.js"></script>
+    <script src="js/app.js"></script>
 </body>
 </html>
