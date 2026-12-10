@@ -1,6 +1,6 @@
-# Gestor de Pádel — Americano Individual y Torneo de Duplas
+# Gestor de Torneos — Americano Individual y Torneo de Duplas
 
-Aplicación web interactiva para organizar y administrar torneos de pádel en tiempo real, con soporte para **Americano Individual** y **Torneo de Duplas** (fase de zonas + llaves eliminatorias), sincronización con **Google Sheets**, respaldo local/exportable y exportación rápida a **WhatsApp**.
+Aplicación web interactiva para organizar y administrar torneos de pádel en tiempo real, con soporte para **Americano Individual** y **Torneo de Duplas** (fase de zonas + llaves eliminatorias), respaldo local/exportable y exportación rápida a **WhatsApp**.
 
 ---
 
@@ -25,7 +25,6 @@ Aplicación web interactiva para organizar y administrar torneos de pádel en ti
 * El bloqueo de rueda del ratón (`wheel`) sobre inputs numéricos evita cambios accidentales de marcador.
 
 ### 3. Persistencia, Respaldo y Compartir
-* **Sincronización con Google Sheets:** Guardado automático en la nube mediante Google Apps Script (`API_URL`), con indicador de estado (*Guardando...*, *Guardado*, *Sin conexión*) y respaldo en almacenamiento del navegador.
 * **Respaldo y Restauración:** Modal para copiar un código JSON del estado actual del torneo y restaurarlo cuando sea necesario.
 * **Resumen para WhatsApp:** Copia al portapapeles un resumen formateado con posiciones, resultados de zonas, fases finales (sets, tiebreaks y ganadores) y campeón.
 
@@ -36,15 +35,13 @@ Aplicación web interactiva para organizar y administrar torneos de pádel en ti
 * **HTML5** + **JavaScript (Vanilla)**
 * **Tailwind CSS** (vía CDN) para el diseño responsive y modo oscuro
 * **Font Awesome** para iconografía
-* **Google Apps Script / Google Sheets** como persistencia remota
 
 ---
 
 ## Uso y Despliegue
 
 1. Al tratarse de un archivo único (`index.html`), podés abrirlo directamente en el navegador o publicarlo en plataformas estáticas como **Netlify** o **GitHub Pages**.
-2. Si utilizás persistencia remota, verificá que la URL del Web App de Google Apps Script esté configurada en la constante `API_URL` dentro del script.
-3. Antes de iniciar un torneo o cargar resultados, recordá revisar el indicador de conexión/guardado en la barra superior.
+2. Antes de iniciar un torneo o cargar resultados, recordá revisar el indicador de conexión/guardado en la barra superior.
 
 ---
 
