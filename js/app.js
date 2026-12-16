@@ -11,6 +11,7 @@ const timerState = {
     intervalId: null
 };
 let tvModeActive = false;
+let deferredInstallPrompt = null;
 
 document.addEventListener('wheel', (e) => {
     if (document.activeElement && document.activeElement.type === 'number') {
@@ -73,6 +74,47 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+function isAppInstalledStandalone() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function isIosSafariBrowser() {
+    const ua = navigator.userAgent || '';
+    const isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|opr/i.test(ua);
+    return isIos && isSafari;
+}
+
+function updateInstallPwaUI() {
+    const btn = document.getElementById('btn-install-pwa');
+    if (!btn) return;
+    const canInstall = !isAppInstalledStandalone() && (!!deferredInstallPrompt || isIosSafariBrowser());
+    btn.classList.toggle('hidden', !canInstall);
+}
+
+async function triggerInstallPwa() {
+    if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        try {
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                deferredInstallPrompt = null;
+                updateInstallPwaUI();
+            }
+        } catch (e) {}
+        return;
+    }
+    if (isIosSafariBrowser()) {
+        document.getElementById('ios-install-modal').classList.remove('hidden');
+        return;
+    }
+    showToast('Desde el menú del navegador elegí "Instalar app" o "Agregar a pantalla de inicio".');
+}
+
+function closeIosInstallModal() {
+    document.getElementById('ios-install-modal').classList.add('hidden');
+}
+
 function initConnectivityAndPwa() {
     const updateOnlineBadge = () => {
         const el = document.getElementById('offline-badge');
@@ -81,6 +123,20 @@ function initConnectivityAndPwa() {
     window.addEventListener('online', updateOnlineBadge);
     window.addEventListener('offline', updateOnlineBadge);
     updateOnlineBadge();
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updateInstallPwaUI();
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        updateInstallPwaUI();
+        showToast('¡Pádel Pro instalada en tu dispositivo!');
+    });
+
+    updateInstallPwaUI();
 
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});

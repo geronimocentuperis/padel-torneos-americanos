@@ -4,8 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#091929">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Pádel Pro">
     <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png">
     <title>Gestor de Pádel - Americano Individual y Torneo de Duplas</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -76,8 +82,14 @@
                 </div>
             </div>
 
+            <!-- Botón instalar PWA (visible cuando es instalable) -->
+            <button id="btn-install-pwa" type="button" onclick="triggerInstallPwa()" class="hidden px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-xs font-extrabold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shrink-0" title="Instalar como aplicación en tu celular">
+                <i class="fa-solid fa-mobile-screen-button text-padel-accent"></i>
+                <span>Instalar App</span>
+            </button>
+
             <!-- Controles globales -->
-            <div id="header-actions" class="hidden flex items-center gap-1.5 sm:gap-2">
+            <div id="header-actions" class="hidden w-full sm:w-auto flex items-center justify-end gap-1.5 sm:gap-2">
                 <!-- Utilidades inline en desktop -->
                 <button id="btn-toggle-timer" onclick="toggleTimerBar()" class="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold items-center gap-2 transition active:scale-95 cursor-pointer" title="Temporizador de ronda">
                     <i class="fa-solid fa-stopwatch text-sky-400"></i>
@@ -96,28 +108,6 @@
                     <span>Respaldo</span>
                 </button>
 
-                <!-- Menú "Más" en móvil/tablet -->
-                <div id="header-more-wrapper" class="relative lg:hidden">
-                    <button type="button" onclick="toggleHeaderMoreMenu(event)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer" title="Más opciones">
-                        <i class="fa-solid fa-ellipsis-vertical"></i>
-                        <span class="hidden sm:inline">Más</span>
-                    </button>
-                    <div id="header-more-menu" class="hidden absolute right-0 mt-2 w-48 rounded-2xl bg-padel-card border border-slate-700 shadow-2xl p-1.5 space-y-1 z-40">
-                        <button type="button" onclick="closeHeaderMoreMenu();toggleTimerBar()" class="w-full px-3 py-2 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
-                            <i class="fa-solid fa-stopwatch text-sky-400 w-4 text-center"></i> Temporizador
-                        </button>
-                        <button type="button" onclick="closeHeaderMoreMenu();enterTvMode()" class="w-full px-3 py-2 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
-                            <i class="fa-solid fa-tv text-indigo-300 w-4 text-center"></i> Modo TV
-                        </button>
-                        <button type="button" onclick="closeHeaderMoreMenu();openHistoryModal()" class="w-full px-3 py-2 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
-                            <i class="fa-solid fa-clock-rotate-left text-sky-300 w-4 text-center"></i> Historial
-                        </button>
-                        <button type="button" onclick="closeHeaderMoreMenu();openBackupModal()" class="w-full px-3 py-2 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
-                            <i class="fa-solid fa-shield-halved text-amber-300 w-4 text-center"></i> Respaldo
-                        </button>
-                    </div>
-                </div>
-
                 <button onclick="copyWhatsAppSummary()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition shadow-sm active:scale-95 cursor-pointer" title="Copiar resumen para WhatsApp">
                     <i class="fa-brands fa-whatsapp text-base"></i>
                     <span class="hidden sm:inline">WhatsApp</span>
@@ -130,6 +120,28 @@
                     <i class="fa-solid fa-rotate-right"></i>
                     <span>Nuevo</span>
                 </button>
+
+                <!-- Menú "Más" en móvil/tablet (anclado a la derecha) -->
+                <div id="header-more-wrapper" class="relative lg:hidden">
+                    <button type="button" onclick="toggleHeaderMoreMenu(event)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer" title="Más opciones" aria-label="Más opciones">
+                        <i class="fa-solid fa-ellipsis-vertical"></i>
+                        <span class="hidden sm:inline">Más</span>
+                    </button>
+                    <div id="header-more-menu" class="hidden absolute right-0 mt-2 w-48 max-w-[calc(100vw-2rem)] rounded-2xl bg-padel-card border border-slate-700 shadow-2xl p-1.5 space-y-1 z-40">
+                        <button type="button" onclick="closeHeaderMoreMenu();toggleTimerBar()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
+                            <i class="fa-solid fa-stopwatch text-sky-400 w-4 text-center"></i> Temporizador
+                        </button>
+                        <button type="button" onclick="closeHeaderMoreMenu();enterTvMode()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
+                            <i class="fa-solid fa-tv text-indigo-300 w-4 text-center"></i> Modo TV
+                        </button>
+                        <button type="button" onclick="closeHeaderMoreMenu();openHistoryModal()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
+                            <i class="fa-solid fa-clock-rotate-left text-sky-300 w-4 text-center"></i> Historial
+                        </button>
+                        <button type="button" onclick="closeHeaderMoreMenu();openBackupModal()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
+                            <i class="fa-solid fa-shield-halved text-amber-300 w-4 text-center"></i> Respaldo
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
@@ -895,6 +907,33 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL GUÍA DE INSTALACIÓN PWA EN iOS (SAFARI)             -->
+    <!-- ========================================================= -->
+    <div id="ios-install-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-padel-accent/20 text-padel-accent flex items-center justify-center">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-white">Instalar en iPhone / iPad</h3>
+                </div>
+                <button type="button" onclick="closeIosInstallModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <ol class="space-y-2.5 text-xs text-slate-200 leading-relaxed list-decimal list-inside">
+                <li>Tocá el botón <strong>Compartir</strong> <i class="fa-solid fa-arrow-up-from-bracket text-sky-400 mx-1"></i> en la barra inferior de Safari.</li>
+                <li>Deslizá hacia abajo y elegí <strong>Agregar a inicio</strong> (<em>Add to Home Screen</em>).</li>
+                <li>Tocá <strong>Agregar</strong> arriba a la derecha para abrirla como app sin conexión.</li>
+            </ol>
+            <button type="button" onclick="closeIosInstallModal()" class="w-full py-2.5 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold cursor-pointer">
+                Entendido
+            </button>
         </div>
     </div>
 
