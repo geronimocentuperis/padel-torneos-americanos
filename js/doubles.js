@@ -131,9 +131,9 @@ function renderDblPairsInputs() {
         const div = document.createElement('div');
         div.className = 'relative flex items-center';
         div.innerHTML = `
-            <span class="absolute left-3 px-2 h-6 rounded-lg bg-padel-dark text-sky-400 font-extrabold text-[11px] flex items-center justify-center border border-slate-700">P${i + 1}</span>
+            <span class="absolute left-2.5 w-9 h-6 rounded-lg bg-padel-dark text-sky-400 font-extrabold text-[11px] flex items-center justify-center border border-slate-700">P${i + 1}</span>
             <input type="text" id="dbl-pair-input-${i}" maxlength="36" placeholder="Dupla ${i + 1} (Ej: Juan / Pedro)" value="${escapeHtml(state.dbl.pairs[i] || '')}"
-                class="w-full pl-12 pr-3 py-2.5 rounded-xl bg-padel-dark/90 border border-slate-700 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" required />
+                class="w-full pl-14 pr-3 py-2.5 rounded-xl bg-padel-dark/90 border border-slate-700 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" required />
         `;
         grid.appendChild(div);
     }
@@ -257,6 +257,7 @@ function showDoublesView() {
     syncKnockoutBracketFromZones();
     setDoublesActiveTab(state.dbl.activeTab || 'zones', false);
     renderDoublesUI();
+    window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 function setDoublesActiveTab(tab, shouldSave = true) {
@@ -265,6 +266,10 @@ function setDoublesActiveTab(tab, shouldSave = true) {
     const isZones = tab === 'zones';
     document.getElementById('dbl-zones-panel').classList.toggle('hidden', !isZones);
     document.getElementById('dbl-knockout-panel').classList.toggle('hidden', isZones);
+    const completeBanner = document.getElementById('dbl-zones-complete-banner');
+    if (completeBanner) {
+        completeBanner.classList.toggle('hidden', !(isAllZoneMatchesDone() && isZones));
+    }
     document.getElementById('dbl-tab-zones').className = isZones
         ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-padel-accent text-padel-dark transition cursor-pointer flex items-center gap-1.5'
         : 'px-4 py-2 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1.5';
@@ -378,7 +383,7 @@ function renderDoublesUI() {
     document.getElementById('dbl-format-pill').textContent = getMatchFormatSummaryString(state.dbl);
     document.getElementById('dbl-progress-label').textContent = `${doneZoneMatches} / ${totalZoneMatches} Finalizados (${pct}%)`;
     document.getElementById('dbl-progress-bar').style.width = `${pct}%`;
-    document.getElementById('dbl-zones-complete-banner').classList.toggle('hidden', !allZonesDone);
+    document.getElementById('dbl-zones-complete-banner').classList.toggle('hidden', !(allZonesDone && state.dbl.activeTab !== 'knockout'));
 
     renderDoublesZonesGrid();
     if (!document.getElementById('dbl-knockout-panel').classList.contains('hidden')) {
@@ -749,7 +754,7 @@ function renderKnockoutBracket() {
                 const baseId = `ko-${roundKey}-${m.id}-s${sIdx}`;
                 return `
                     <div id="${baseId}-box" class="px-2.5 py-1.5 rounded-lg bg-padel-card/70 text-xs space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center justify-center gap-3">
                             <span class="text-[10px] font-extrabold text-slate-400 w-10">Set ${sIdx + 1}</span>
                             <div class="flex items-center gap-1.5">
                                 ${renderStepperCellHtml({
@@ -769,7 +774,7 @@ function renderKnockoutBracket() {
                                 })}
                             </div>
                         </div>
-                        <div id="${baseId}-tb-wrap" class="${showTb ? '' : 'hidden '}pt-1 border-t border-amber-400/30 flex items-center justify-between gap-2">
+                        <div id="${baseId}-tb-wrap" class="${showTb ? '' : 'hidden '}pt-1 border-t border-amber-400/30 flex items-center justify-center gap-3">
                             <span class="text-[10px] font-extrabold text-amber-300">${tbLabel}</span>
                             <div class="flex items-center gap-1.5">
                                 ${renderStepperCellHtml({

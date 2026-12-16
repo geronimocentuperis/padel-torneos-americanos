@@ -66,7 +66,8 @@ function saveState() {
     try { sessionStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
     try { window.name = 'PADEL_UNIFIED:' + serialized; } catch (e) {}
     const badge = document.getElementById('save-indicator');
-    if (badge) badge.classList.remove('hidden');
+    const hasStarted = !!(state.ind.started || state.dbl.started);
+    if (badge) badge.classList.toggle('hidden', !hasStarted);
 }
 
 function loadState() {

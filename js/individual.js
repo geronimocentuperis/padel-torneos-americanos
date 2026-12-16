@@ -347,6 +347,7 @@ function showIndividualView() {
     applyIndStandingsVisibility();
     applyIndMobileTab();
     renderIndUI();
+    window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 function openIndPlayersModal() {
@@ -420,9 +421,17 @@ function setIndMobileTab(tab) {
 
 function applyIndMobileTab() {
     const isM = state.ind.mobileTab === 'matches';
-    document.getElementById('ind-matches-column').classList.toggle('hidden', !isM);
-    document.getElementById('ind-standings-column').classList.toggle('hidden', isM);
-    document.getElementById('ind-standings-column').classList.toggle('lg:block', true);
+    const matchesCol = document.getElementById('ind-matches-column');
+    const standingsCol = document.getElementById('ind-standings-column');
+    const toggleBtn = document.getElementById('ind-toggle-standings-btn');
+    matchesCol.classList.toggle('hidden', !isM);
+    matchesCol.classList.toggle('lg:block', true);
+    standingsCol.classList.toggle('hidden', isM);
+    standingsCol.classList.toggle('lg:block', true);
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('hidden', isM);
+        toggleBtn.classList.toggle('lg:flex', true);
+    }
     document.getElementById('ind-mobile-tab-matches').className = isM ? 'py-1.5 px-2.5 rounded-lg text-xs font-bold bg-padel-accent text-padel-dark' : 'py-1.5 px-2.5 rounded-lg text-xs font-bold text-slate-300';
     document.getElementById('ind-mobile-tab-standings').className = !isM ? 'py-1.5 px-2.5 rounded-lg text-xs font-bold bg-padel-accent text-padel-dark' : 'py-1.5 px-2.5 rounded-lg text-xs font-bold text-slate-300';
 }

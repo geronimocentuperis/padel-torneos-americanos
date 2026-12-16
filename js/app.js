@@ -28,10 +28,29 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && tvModeActive) {
-        exitTvMode();
+    if (e.key === 'Escape') {
+        if (tvModeActive) exitTvMode();
+        closeHeaderMoreMenu();
     }
 });
+
+document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('header-more-wrapper');
+    if (wrap && !wrap.contains(e.target)) {
+        closeHeaderMoreMenu();
+    }
+});
+
+function toggleHeaderMoreMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('header-more-menu');
+    if (menu) menu.classList.toggle('hidden');
+}
+
+function closeHeaderMoreMenu() {
+    const menu = document.getElementById('header-more-menu');
+    if (menu) menu.classList.add('hidden');
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     loadState();
@@ -40,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderIndPlayerInputs();
     updateDblConfigUI();
     renderDblPairsInputs();
+    updateTimerPresetHighlight(15);
     updateTimerDisplay();
     initConnectivityAndPwa();
 
@@ -75,6 +95,8 @@ function selectTournamentMode(mode, shouldSave = true) {
     const btnDbl = document.getElementById('mode-btn-doubles');
     const descInd = document.getElementById('mode-desc-individual');
     const descDbl = document.getElementById('mode-desc-doubles');
+    const badgeInd = document.getElementById('mode-badge-individual');
+    const badgeDbl = document.getElementById('mode-badge-doubles');
     const indPanel = document.getElementById('individual-setup-panel');
     const dblPanel = document.getElementById('doubles-setup-panel');
 
@@ -83,6 +105,8 @@ function selectTournamentMode(mode, shouldSave = true) {
         btnDbl.className = 'p-4 rounded-2xl border text-left transition cursor-pointer bg-padel-dark/80 text-slate-200 border-slate-700 hover:border-slate-500';
         descInd.className = 'text-xs mt-1.5 font-medium opacity-90';
         descDbl.className = 'text-xs mt-1.5 text-slate-400';
+        if (badgeInd) badgeInd.className = 'text-[11px] font-black uppercase px-2 py-0.5 rounded-md bg-padel-dark/20 text-padel-dark shrink-0';
+        if (badgeDbl) badgeDbl.className = 'text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 shrink-0';
         indPanel.classList.remove('hidden');
         dblPanel.classList.add('hidden');
     } else {
@@ -90,6 +114,8 @@ function selectTournamentMode(mode, shouldSave = true) {
         btnInd.className = 'p-4 rounded-2xl border text-left transition cursor-pointer bg-padel-dark/80 text-slate-200 border-slate-700 hover:border-slate-500';
         descDbl.className = 'text-xs mt-1.5 font-medium opacity-90';
         descInd.className = 'text-xs mt-1.5 text-slate-400';
+        if (badgeDbl) badgeDbl.className = 'text-[11px] font-black uppercase px-2 py-0.5 rounded-md bg-padel-dark/20 text-padel-dark shrink-0';
+        if (badgeInd) badgeInd.className = 'text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-padel-accent/15 text-padel-accent shrink-0';
         dblPanel.classList.remove('hidden');
         indPanel.classList.add('hidden');
         updateDblConfigUI();
@@ -99,12 +125,19 @@ function selectTournamentMode(mode, shouldSave = true) {
 
 function showSetupView() {
     exitTvMode();
+    closeAndResetTimer();
+    closeHeaderMoreMenu();
     document.getElementById('setup-view').classList.remove('hidden');
     document.getElementById('individual-view').classList.add('hidden');
     document.getElementById('doubles-view').classList.add('hidden');
     document.getElementById('header-actions').classList.add('hidden');
+    const saveBadge = document.getElementById('save-indicator');
+    if (saveBadge && !state.ind.started && !state.dbl.started) {
+        saveBadge.classList.add('hidden');
+    }
     document.getElementById('header-title').innerHTML = 'PÁDEL <span class="text-padel-accent">PRO</span>';
     document.getElementById('header-subtitle').textContent = 'Americano Individual y Torneo de Duplas con Zonas y Llaves';
+    window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 // =========================================================
@@ -126,6 +159,32 @@ function setTimerMinutes(minutes) {
     stopTimerInterval();
     timerState.durationSeconds = mins * 60;
     timerState.remainingSeconds = mins * 60;
+    const customInput = document.getElementById('timer-custom-minutes');
+    if (customInput) customInput.value = String(mins);
+    updateTimerPresetHighlight(mins);
+    updateTimerDisplay();
+}
+
+function updateTimerPresetHighlight(activeMins) {
+    [10, 15, 20, 25].forEach(m => {
+        const btn = document.getElementById(`timer-preset-${m}`);
+        if (!btn) return;
+        btn.className = m === activeMins
+            ? 'px-2 py-1 rounded-lg text-xs font-extrabold bg-padel-accent text-padel-dark cursor-pointer'
+            : 'px-2 py-1 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer';
+    });
+}
+
+function closeAndResetTimer() {
+    stopTimerInterval();
+    timerState.open = false;
+    timerState.remainingSeconds = timerState.durationSeconds;
+    const bar = document.getElementById('round-timer-bar');
+    if (bar) bar.classList.add('hidden');
+    const btn = document.getElementById('btn-toggle-timer');
+    if (btn) {
+        btn.classList.remove('border-padel-accent', 'text-padel-accent');
+    }
     updateTimerDisplay();
 }
 
@@ -691,6 +750,7 @@ function checkResetConfirmInput(val) {
 function confirmResetTournament() {
     const archived = archiveCurrentTournamentToHistory(true);
     closeResetModal();
+    closeAndResetTimer();
     indScoreDrafts = {};
     if (state.activeMode === 'doubles') {
         state.dbl.exportTitle = '';
