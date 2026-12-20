@@ -185,3 +185,62 @@ test('formatDurationSeconds formatea minutos y segundos correctamente', () => {
     assert.equal(logic.formatDurationSeconds(0), '00:00');
     assert.equal(logic.formatDurationSeconds(-10), '00:00');
 });
+
+test('assignIndFreeCourts en 10 jugadores / 2 canchas preserva 100% de las parejas y evita canchas vacías', () => {
+    const players = Array.from({ length: 10 }, (_, i) => `J${i + 1}`);
+    const matches = logic.buildBalancedMatchPool(10);
+    const pairKey = (p) => [...p].sort((a, b) => a - b).join('-');
+    const initialPairs = matches.flatMap(m => [pairKey(m.teamA), pairKey(m.teamB)]).sort();
+
+    let done = 0;
+    let midIdleCount = 0;
+    logic.assignIndFreeCourts(players, matches, 2);
+
+    while (matches.some(m => m.status !== 'DONE')) {
+        const playing = matches.filter(m => m.status === 'PLAYING');
+        const pending = matches.filter(m => m.status === 'PENDING');
+        assert.ok(playing.length >= 1, 'Debe haber al menos 1 cancha activa');
+        if (playing.length < 2 && pending.length >= 2) midIdleCount++;
+
+        // Alterna qué cancha termina primero
+        const finished = playing[done % playing.length];
+        finished.status = 'DONE';
+        finished.scoreA = 12;
+        finished.scoreB = 8;
+        done++;
+        finished.completedOrder = done;
+
+        logic.assignIndFreeCourts(players, matches, 2);
+    }
+
+    assert.equal(done, 23);
+    const finalPairs = matches.flatMap(m => [pairKey(m.teamA), pairKey(m.teamB)]).sort();
+    assert.deepEqual(finalPairs, initialPairs, 'Todas las parejas originales deben preservarse exactamente');
+    for (const m of matches) {
+        assert.equal(new Set([...m.teamA, ...m.teamB]).size, 4, 'Cada partido debe tener 4 jugadores distintos');
+    }
+    assert.ok(midIdleCount <= 2, `Se esperaban casi 0 canchas ociosas a mitad de torneo (hubo ${midIdleCount})`);
+});
+
+test('assignIndFreeCourts prioriza jugadores con menos PJ frente a los que ya jugaron más', () => {
+    const players = Array.from({ length: 10 }, (_, i) => `J${i}`);
+    // Simulamos: J0..J3 en Cancha 2; afuera esperan J4(4 PJ), J5(4 PJ), J6(5 PJ), J7(5 PJ), J8(7 PJ), J9(7 PJ)
+    const matches = [
+        // Partidos terminados para generar PJ desparejos
+        ...Array.from({ length: 4 }, (_, k) => ({ id: `d_a_${k}`, teamA: [4, 5], teamB: [8, 9], status: 'DONE', completedOrder: k + 1 })),
+        ...Array.from({ length: 3 }, (_, k) => ({ id: `d_b_${k}`, teamA: [6, 7], teamB: [8, 9], status: 'DONE', completedOrder: k + 5 })),
+        ...Array.from({ length: 2 }, (_, k) => ({ id: `d_c_${k}`, teamA: [6, 7], teamB: [0, 1], status: 'DONE', completedOrder: k + 8 })),
+        // Cancha 2 jugando
+        { id: 'playing_2', teamA: [0, 1], teamB: [2, 3], status: 'PLAYING', court: 2, completedOrder: null },
+        // Dos partidos pendientes armados "mal" (mezclando jugadores en cancha con los de afuera)
+        { id: 'p_1', teamA: [4, 6], teamB: [0, 8], status: 'PENDING', court: null, completedOrder: null },
+        { id: 'p_2', teamA: [5, 7], teamB: [1, 9], status: 'PENDING', court: null, completedOrder: null },
+        { id: 'p_3', teamA: [8, 9], teamB: [2, 3], status: 'PENDING', court: null, completedOrder: null }
+    ];
+
+    const assigned = logic.assignIndFreeCourts(players, matches, 2);
+    assert.equal(assigned.length, 1, 'Debe llenar la Cancha 1 libre reacomodando las parejas pendientes');
+    assert.equal(assigned[0].court, 1);
+    const chosenPlayers = [...assigned[0].teamA, ...assigned[0].teamB].sort((a, b) => a - b);
+    assert.deepEqual(chosenPlayers, [4, 5, 6, 7], 'Debe elegir a los 4 jugadores con menos PJ (4 y 5 PJ) dejando descansar a los de 7 PJ');
+});

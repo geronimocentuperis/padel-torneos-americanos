@@ -188,33 +188,202 @@
         const n = players.length;
         const inCourt = Array(n).fill(false);
         const gamesPlayed = Array(n).fill(0);
+        const projectedPJ = Array(n).fill(0);
+        const remPending = Array(n).fill(0);
         const lastFinishedSeq = Array(n).fill(0);
-        matches.forEach(m => {
+        const consecCount = Array(n).fill(0);
+        const opponentCount = Array.from({ length: n }, () => Array(n).fill(0));
+
+        const doneMatches = matches
+            .filter(m => m.status === 'DONE')
+            .sort((a, b) => (a.completedOrder || 0) - (b.completedOrder || 0));
+        const lastPlayedOrder = Array(n).fill(0);
+
+        for (const m of doneMatches) {
+            const ps = [...m.teamA, ...m.teamB];
+            const ord = m.completedOrder || 0;
+            for (const a of m.teamA) {
+                for (const b of m.teamB) {
+                    opponentCount[a][b]++;
+                    opponentCount[b][a]++;
+                }
+            }
+            for (const p of ps) {
+                gamesPlayed[p]++;
+                projectedPJ[p]++;
+                if (ord > lastFinishedSeq[p]) lastFinishedSeq[p] = ord;
+                if (lastPlayedOrder[p] > 0 && ord - lastPlayedOrder[p] <= 2) {
+                    consecCount[p]++;
+                } else {
+                    consecCount[p] = 1;
+                }
+                lastPlayedOrder[p] = ord;
+            }
+        }
+
+        for (const m of matches) {
             const ps = [...m.teamA, ...m.teamB];
             if (m.status === 'PLAYING') {
-                ps.forEach(p => { inCourt[p] = true; });
-            } else if (m.status === 'DONE') {
-                ps.forEach(p => {
-                    gamesPlayed[p]++;
-                    if ((m.completedOrder || 0) > lastFinishedSeq[p]) {
-                        lastFinishedSeq[p] = m.completedOrder || 0;
+                for (const a of m.teamA) {
+                    for (const b of m.teamB) {
+                        opponentCount[a][b]++;
+                        opponentCount[b][a]++;
                     }
-                });
+                }
+                for (const p of ps) {
+                    inCourt[p] = true;
+                    projectedPJ[p]++;
+                }
+            } else if (m.status === 'PENDING') {
+                for (const p of ps) remPending[p]++;
             }
-        });
-        return { inCourt, gamesPlayed, lastFinishedSeq };
+        }
+
+        return {
+            inCourt,
+            gamesPlayed,
+            projectedPJ,
+            remPending,
+            lastFinishedSeq,
+            consecCount,
+            opponentCount
+        };
     }
 
     function scoreIndCandidate(match, metrics, seq) {
         const ps = [...match.teamA, ...match.teamB];
         if (ps.some(p => metrics.inCourt[p])) return -Infinity;
+
+        const proj = metrics.projectedPJ || metrics.gamesPlayed;
+        const rem = metrics.remPending || Array(proj.length).fill(1);
+        let minProj = Infinity;
+        for (let i = 0; i < proj.length; i++) {
+            if (rem[i] > 0 && proj[i] < minProj) minProj = proj[i];
+        }
+        if (minProj === Infinity) minProj = 0;
+
         let s = 0;
         for (const p of ps) {
-            s += (seq - metrics.lastFinishedSeq[p]) * 100;
-            if (metrics.lastFinishedSeq[p] === 0) s += 250;
-            s -= metrics.gamesPlayed[p] * 40;
+            const excess = Math.max(0, proj[p] - minProj);
+            // 1. Equilibrio estricto de PJ (penalización cuadrática por adelantarse al mínimo)
+            s -= (excess * excess) * 1500 + excess * 800;
+            // 2. Priorizar jugadores con más partidos pendientes para evitar cuellos de botella
+            s += (rem[p] || 0) * 60;
+            // 3. Descanso y evitar partidos consecutivos seguidos
+            if (metrics.lastFinishedSeq[p] === 0) {
+                s += 240;
+            } else {
+                const gap = seq - metrics.lastFinishedSeq[p];
+                if (gap <= 1) s -= 420;
+                else s += Math.min(gap, 5) * 85;
+            }
+            if (metrics.consecCount && metrics.consecCount[p] >= 2) {
+                s -= metrics.consecCount[p] * 160;
+            }
+        }
+        // 4. Penalización suave por repetir rivales
+        if (metrics.opponentCount) {
+            for (const a of match.teamA) {
+                for (const b of match.teamB) {
+                    s -= (metrics.opponentCount[a][b] || 0) * 55;
+                }
+            }
         }
         return s;
+    }
+
+    function getMatchPairKey(teamA, teamB) {
+        const normA = [...teamA].sort((x, y) => x - y).join('-');
+        const normB = [...teamB].sort((x, y) => x - y).join('-');
+        return normA < normB ? `${normA}|${normB}` : `${normB}|${normA}`;
+    }
+
+    function assignIndFreeCourts(players, matches, maxCourts, options = {}) {
+        const { targetCourts = null, excludeKey = null } = options;
+        const freeCourts = [];
+        const courtsToCheck = Array.isArray(targetCourts)
+            ? targetCourts
+            : Array.from({ length: maxCourts }, (_, idx) => idx + 1);
+
+        for (const c of courtsToCheck) {
+            if (!matches.some(m => m.status === 'PLAYING' && m.court === c)) {
+                freeCourts.push(c);
+            }
+        }
+        if (freeCourts.length === 0) return [];
+
+        const assigned = [];
+        const doneCount = matches.filter(m => m.status === 'DONE').length;
+
+        for (const court of freeCourts) {
+            const pendingMatches = matches.filter(m => m.status === 'PENDING');
+            if (pendingMatches.length === 0) break;
+
+            const metrics = getIndPlayerMetrics(players, matches);
+            const pairPool = [];
+            for (const m of pendingMatches) {
+                pairPool.push(m.teamA, m.teamB);
+            }
+
+            const cands = [];
+            for (let i = 0; i < pairPool.length; i++) {
+                const pA = pairPool[i];
+                if (metrics.inCourt[pA[0]] || metrics.inCourt[pA[1]]) continue;
+                for (let j = i + 1; j < pairPool.length; j++) {
+                    const pB = pairPool[j];
+                    if (metrics.inCourt[pB[0]] || metrics.inCourt[pB[1]]) continue;
+                    if (pB[0] === pA[0] || pB[0] === pA[1] || pB[1] === pA[0] || pB[1] === pA[1]) continue;
+                    if (excludeKey && getMatchPairKey(pA, pB) === excludeKey) continue;
+                    const sc = scoreIndCandidate({ teamA: pA, teamB: pB }, metrics, doneCount + 1);
+                    cands.push({ i, j, teamA: pA, teamB: pB, sc });
+                }
+            }
+            if (cands.length === 0) break;
+            cands.sort((a, b) => b.sc - a.sc);
+
+            let chosen = null;
+            let remainingPaired = null;
+            const oppBase = metrics.opponentCount.map(r => [...r]);
+
+            for (let idx = 0; idx < Math.min(cands.length, 32); idx++) {
+                const c = cands[idx];
+                const restPool = pairPool.filter((_, k) => k !== c.i && k !== c.j);
+                if (restPool.length === 0) {
+                    chosen = c;
+                    remainingPaired = [];
+                    break;
+                }
+                const oppCopy = oppBase.map(r => [...r]);
+                for (const a of c.teamA) {
+                    for (const b of c.teamB) {
+                        oppCopy[a][b]++;
+                        oppCopy[b][a]++;
+                    }
+                }
+                const solved = pairDisjointPairs(restPool, oppCopy);
+                if (solved && solved.length === restPool.length / 2) {
+                    chosen = c;
+                    remainingPaired = solved;
+                    break;
+                }
+            }
+
+            if (!chosen) break;
+
+            const firstSlot = pendingMatches[0];
+            firstSlot.teamA = chosen.teamA;
+            firstSlot.teamB = chosen.teamB;
+            firstSlot.status = 'PLAYING';
+            firstSlot.court = court;
+            assigned.push(firstSlot);
+
+            for (let k = 0; k < remainingPaired.length; k++) {
+                pendingMatches[k + 1].teamA = remainingPaired[k].teamA;
+                pendingMatches[k + 1].teamB = remainingPaired[k].teamB;
+            }
+        }
+
+        return assigned;
     }
 
     function calculateIndStandings(players, matches) {
@@ -742,6 +911,8 @@
         buildBalancedMatchPool,
         getIndPlayerMetrics,
         scoreIndCandidate,
+        getMatchPairKey,
+        assignIndFreeCourts,
         calculateIndStandings,
         getIndAutoComplementScore,
         formatDurationSeconds,

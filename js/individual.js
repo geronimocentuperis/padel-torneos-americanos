@@ -191,20 +191,11 @@ function getIndMetrics() {
 }
 
 function fillIndFreeCourts() {
-    const maxC = getIndActiveCourtLimit();
-    const doneCount = state.ind.matches.filter(m => m.status === 'DONE').length;
-    for (let c = 1; c <= maxC; c++) {
-        if (state.ind.matches.some(m => m.status === 'PLAYING' && m.court === c)) continue;
-        const metrics = getIndMetrics();
-        let best = null;
-        let bestScore = -Infinity;
-        for (const m of state.ind.matches) {
-            if (m.status !== 'PENDING') continue;
-            const sc = window.PadelLogic.scoreIndCandidate(m, metrics, doneCount + 1);
-            if (sc > bestScore) { bestScore = sc; best = m; }
-        }
-        if (best) { best.status = 'PLAYING'; best.court = c; }
-    }
+    window.PadelLogic.assignIndFreeCourts(
+        state.ind.players,
+        state.ind.matches,
+        getIndActiveCourtLimit()
+    );
 }
 
 function changeActiveIndCourtCount(newCourts) {
@@ -239,21 +230,18 @@ function changeActiveIndCourtCount(newCourts) {
 function swapIndCourt(courtNum) {
     const cur = state.ind.matches.find(m => m.status === 'PLAYING' && m.court === courtNum);
     if (!cur) return;
+    const prevKey = window.PadelLogic.getMatchPairKey(cur.teamA, cur.teamB);
     delete indScoreDrafts[cur.id];
     cur.status = 'PENDING';
     cur.court = null;
-    const metrics = getIndMetrics();
-    const doneCount = state.ind.matches.filter(m => m.status === 'DONE').length;
-    let alt = null;
-    let bestScore = -Infinity;
-    for (const m of state.ind.matches) {
-        if (m.status !== 'PENDING' || m.id === cur.id) continue;
-        const sc = window.PadelLogic.scoreIndCandidate(m, metrics, doneCount + 1);
-        if (sc > bestScore) { bestScore = sc; alt = m; }
-    }
-    if (alt) {
-        alt.status = 'PLAYING';
-        alt.court = courtNum;
+
+    const assigned = window.PadelLogic.assignIndFreeCourts(
+        state.ind.players,
+        state.ind.matches,
+        getIndActiveCourtLimit(),
+        { targetCourts: [courtNum], excludeKey: prevKey }
+    );
+    if (assigned.length > 0) {
         saveState();
         renderIndUI();
         showToast(`Cancha ${courtNum} actualizada.`);
@@ -500,7 +488,7 @@ function renderIndCourtsAndWaiting() {
 
     const metrics = getIndMetrics();
     const waiting = state.ind.players.map((name, idx) => ({ idx, name, pj: metrics.gamesPlayed[idx], seq: metrics.lastFinishedSeq[idx] }))
-        .filter(p => !metrics.inCourt[p.idx]).sort((a, b) => a.seq - b.seq || a.pj - b.pj);
+        .filter(p => !metrics.inCourt[p.idx]).sort((a, b) => a.pj - b.pj || a.seq - b.seq);
     const box = document.getElementById('ind-waiting-players-box');
     const list = document.getElementById('ind-waiting-players-list');
     box.classList.toggle('hidden', waiting.length === 0);
