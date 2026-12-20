@@ -11,6 +11,7 @@ let state = {
     activeMode: 'individual',
     ind: {
         started: false,
+        title: '',
         playerCount: 12,
         courtCount: 2,
         pointsTarget: 20,
@@ -23,6 +24,7 @@ let state = {
     },
     dbl: {
         started: false,
+        title: '',
         pairsCount: 16,
         zonesCount: 4,
         qualRule: 'TOP2_EACH4_QF',
@@ -121,7 +123,7 @@ function createHistoryEntryFromState(sourceState = state) {
         const fin = dbl.knockout && dbl.knockout.f && dbl.knockout.f[0];
         const champId = window.PadelLogic.getKnockoutWinnerId(fin, dbl.tbAt);
         const champName = (champId !== null && champId !== undefined && dbl.pairs) ? dbl.pairs[champId] : null;
-        const customTitle = (dbl.exportTitle || '').trim();
+        const customTitle = (dbl.title || dbl.exportTitle || '').trim();
         const title = customTitle || `Duplas (${dbl.pairsCount} parejas • ${dbl.zonesCount} zonas)`;
         const detail = champName
             ? `Campeón: ${champName}`
@@ -146,7 +148,7 @@ function createHistoryEntryFromState(sourceState = state) {
         ? window.PadelLogic.calculateIndStandings(ind.players, matches)
         : [];
     const leader = standings[0] && done > 0 ? standings[0].name : null;
-    const customTitle = (ind.exportTitle || '').trim();
+    const customTitle = (ind.title || ind.exportTitle || '').trim();
     const ptsLabel = (ind.pointsTarget || 0) > 0 ? `a ${ind.pointsTarget} pts` : 'puntaje libre';
     const title = customTitle || `Americano (${(ind.players || []).length} jugadores • ${ptsLabel})`;
     const detail = (done === total && total > 0 && leader)

@@ -1,9 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'padel-pro-cache-v6';
+const CACHE_NAME = 'padel-pro-cache-v7';
 const LOCAL_ASSETS = [
     './',
     './index.html',
+    './css/styles.css',
     './manifest.webmanifest',
     './icons/icon.svg',
     './icons/icon-192.png',

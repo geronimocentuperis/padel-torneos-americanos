@@ -13,49 +13,11 @@
     <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png">
     <title>Gestor de Pádel - Americano Individual y Torneo de Duplas</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/styles.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] },
-                    colors: {
-                        padel: {
-                            court: '#0f2942',
-                            dark: '#091929',
-                            card: '#132f4c',
-                            accent: '#a3e635',
-                            accentHover: '#84cc16',
-                            line: '#38bdf8'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-        input[type="number"] { -moz-appearance: textfield; }
-        .court-pattern {
-            background-color: #091929;
-            background-image: radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px);
-            background-size: 24px 24px;
-        }
-        @keyframes slideUp {
-            from { transform: translateY(100%); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-        .toast-enter { animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-    </style>
 </head>
 <body class="court-pattern text-slate-100 min-h-screen flex flex-col antialiased selection:bg-padel-accent selection:text-padel-dark">
 
@@ -242,6 +204,14 @@
                         </div>
                     </div>
 
+                    <div class="p-4 rounded-2xl bg-padel-dark/80 border border-slate-700/80 space-y-2">
+                        <label for="ind-title-input" class="text-xs font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-tag text-padel-accent"></i> Título del Torneo <span class="text-[10px] font-medium normal-case text-slate-400">(opcional)</span>
+                        </label>
+                        <input type="text" id="ind-title-input" maxlength="80" placeholder="Ej: Americano Viernes — Suma 15"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-padel-card border border-slate-600 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" />
+                    </div>
+
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="p-4 rounded-2xl bg-padel-dark/80 border border-slate-700/80 flex flex-col justify-between gap-3">
                             <div>
@@ -354,6 +324,14 @@
                                 Limpiar
                             </button>
                         </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-padel-dark/80 border border-slate-700/80 space-y-2">
+                        <label for="dbl-title-input" class="text-xs font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-tag text-padel-accent"></i> Título del Torneo <span class="text-[10px] font-medium normal-case text-slate-400">(opcional)</span>
+                        </label>
+                        <input type="text" id="dbl-title-input" maxlength="80" placeholder="Ej: Torneo de Duplas — Categoría 6ta"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-padel-card border border-slate-600 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" />
                     </div>
 
                     <!-- Fila 1: Cantidad de Parejas, Zonas y Clasificados -->
@@ -584,7 +562,7 @@
                                 </div>
                                 <div>
                                     <h2 class="font-bold text-base text-white leading-tight">Tabla de Posiciones</h2>
-                                    <p class="text-[11px] text-slate-400">Por Diferencia (Dif) y Puntos a Favor</p>
+                                    <p class="text-[11px] text-slate-400">Por Dif y PF • Tocá un jugador para ver detalle</p>
                                 </div>
                             </div>
                             <span class="px-2 py-1 rounded-md bg-padel-accent/15 text-padel-accent text-[11px] font-bold">EN VIVO</span>
@@ -925,6 +903,32 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: DETALLE DE JUGADOR (AMERICANO)                     -->
+    <!-- ========================================================= -->
+    <div id="ind-player-detail-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeIndPlayerDetailModal()">
+        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-padel-accent/20 text-padel-accent flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="ind-detail-player-name" class="text-lg font-bold text-white truncate"></h3>
+                        <p id="ind-detail-player-pos" class="text-xs text-slate-400"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeIndPlayerDetailModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div id="ind-detail-stats" class="grid grid-cols-4 gap-2"></div>
+            <div id="ind-detail-partners" class="space-y-3 pt-1 border-t border-slate-700/70"></div>
+            <div id="ind-detail-matches" class="space-y-3 max-h-64 overflow-y-auto pr-1 pt-1 border-t border-slate-700/70"></div>
         </div>
     </div>
 

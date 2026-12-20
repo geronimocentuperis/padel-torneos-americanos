@@ -126,6 +126,10 @@ function updateIndConfigUI() {
             ? `Autocompleta el rival sumando ${pts} puntos`
             : 'Sin autocompletado (cargás ambos puntajes)';
     }
+    const titleInput = document.getElementById('ind-title-input');
+    if (titleInput && !state.ind.started) {
+        titleInput.value = state.ind.title || '';
+    }
     const footerHintEl = document.getElementById('ind-setup-footer-hint');
     if (footerHintEl) {
         footerHintEl.textContent = pts > 0
@@ -188,9 +192,12 @@ function handleStartIndividualTournament(e) {
     }
 
     const matchesPerPlayer10 = state.ind.matchesPerPlayer10 === 10 ? 10 : 8;
+    const rawTitle = (document.getElementById('ind-title-input')?.value || '').trim();
     state.activeMode = 'individual';
     state.ind = {
         started: true,
+        title: rawTitle,
+        exportTitle: rawTitle,
         playerCount: count,
         courtCount: Math.min(state.ind.courtCount, getIndMaxCourts(count)),
         pointsTarget: getIndPointsTarget(),
@@ -319,8 +326,14 @@ function updateIndHeaderAndBadges() {
     const courts = getIndActiveCourtLimit();
     const pts = getIndPointsTarget();
     const ptsSub = pts > 0 ? `Suma ${pts} con confirmación` : 'Puntaje libre con confirmación';
-    document.getElementById('header-title').innerHTML = `AMERICANO <span class="text-padel-accent">${state.ind.players.length}</span>`;
-    document.getElementById('header-subtitle').textContent = `${courts} ${courts === 1 ? 'Cancha' : 'Canchas'} • ${ptsSub}`;
+    const customTitle = (state.ind.title || state.ind.exportTitle || '').trim();
+    if (customTitle) {
+        document.getElementById('header-title').textContent = customTitle;
+        document.getElementById('header-subtitle').textContent = `Americano ${state.ind.players.length} • ${courts} ${courts === 1 ? 'Cancha' : 'Canchas'} • ${ptsSub}`;
+    } else {
+        document.getElementById('header-title').innerHTML = `AMERICANO <span class="text-padel-accent">${state.ind.players.length}</span>`;
+        document.getElementById('header-subtitle').textContent = `${courts} ${courts === 1 ? 'Cancha' : 'Canchas'} • ${ptsSub}`;
+    }
 
     const badgeEl = document.getElementById('ind-courts-score-badge');
     if (badgeEl) {
@@ -698,9 +711,14 @@ function renderIndStandings() {
     tbody.innerHTML = calculateIndStandings().map((p, i) => {
         const difStr = p.dif > 0 ? `+${p.dif}` : `${p.dif}`;
         return `
-            <tr class="hover:bg-slate-800/40">
+            <tr onclick="openIndPlayerDetailModal(${p.idx})" class="hover:bg-slate-800/60 transition cursor-pointer" title="Ver detalle de ${escapeHtml(p.name)}">
                 <td class="py-2.5 pl-3 pr-1 text-center font-bold text-xs text-slate-400">${i + 1}</td>
-                <td class="py-2.5 px-2 font-bold text-white truncate max-w-[110px]">${escapeHtml(p.name)}</td>
+                <td class="py-2.5 px-2 font-bold text-white truncate max-w-[120px]">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="truncate">${escapeHtml(p.name)}</span>
+                        <i class="fa-solid fa-chevron-right text-[9px] text-slate-500"></i>
+                    </span>
+                </td>
                 <td class="py-2.5 px-1 text-center text-slate-300">${p.pj}</td>
                 <td class="py-2.5 px-1 text-center text-slate-300">${p.pf}</td>
                 <td class="py-2.5 px-1 text-center text-slate-400">${p.pc}</td>
@@ -708,6 +726,167 @@ function renderIndStandings() {
             </tr>
         `;
     }).join('');
+}
+
+function openIndPlayerDetailModal(playerIdx) {
+    const name = state.ind.players[playerIdx];
+    if (!name) return;
+
+    const standings = calculateIndStandings();
+    const pos = standings.findIndex(r => r.idx === playerIdx) + 1;
+    const row = standings[pos - 1] || { pj: 0, pf: 0, pc: 0, dif: 0 };
+
+    let pg = 0;
+    let pe = 0;
+    let pp = 0;
+    const doneMatches = [];
+    const playingMatches = [];
+    const pendingMatches = [];
+    const playedPartners = [];
+    const pendingPartners = [];
+
+    state.ind.matches.forEach(m => {
+        const inA = m.teamA.includes(playerIdx);
+        const inB = m.teamB.includes(playerIdx);
+        if (!inA && !inB) return;
+
+        const myTeam = inA ? m.teamA : m.teamB;
+        const oppTeam = inA ? m.teamB : m.teamA;
+        const partnerIdx = myTeam[0] === playerIdx ? myTeam[1] : myTeam[0];
+        const partnerName = state.ind.players[partnerIdx];
+        const oppNames = oppTeam.map(i => state.ind.players[i]).join(' / ');
+        const myScore = inA ? m.scoreA : m.scoreB;
+        const oppScore = inA ? m.scoreB : m.scoreA;
+
+        const info = {
+            matchNumber: m.matchNumber,
+            court: m.court,
+            partnerName,
+            oppNames,
+            myScore,
+            oppScore,
+            completedOrder: m.completedOrder || 0
+        };
+
+        if (m.status === 'DONE' && myScore !== null && oppScore !== null) {
+            if (myScore > oppScore) pg++;
+            else if (myScore < oppScore) pp++;
+            else pe++;
+            doneMatches.push(info);
+            playedPartners.push(partnerName);
+        } else if (m.status === 'PLAYING') {
+            playingMatches.push(info);
+            pendingPartners.push(partnerName);
+        } else {
+            pendingMatches.push(info);
+            pendingPartners.push(partnerName);
+        }
+    });
+
+    doneMatches.sort((a, b) => b.completedOrder - a.completedOrder);
+
+    document.getElementById('ind-detail-player-name').textContent = name;
+    document.getElementById('ind-detail-player-pos').textContent = `${pos}° puesto • ${row.pj} PJ • ${pg}G / ${pe}E / ${pp}P`;
+
+    const difStr = row.dif > 0 ? `+${row.dif}` : `${row.dif}`;
+    document.getElementById('ind-detail-stats').innerHTML = `
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">PJ</div>
+            <div class="text-base font-black text-white">${row.pj}</div>
+        </div>
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">G/E/P</div>
+            <div class="text-base font-black text-sky-300">${pg}/${pe}/${pp}</div>
+        </div>
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">PF / PC</div>
+            <div class="text-base font-black text-slate-200">${row.pf}/${row.pc}</div>
+        </div>
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Dif</div>
+            <div class="text-base font-black ${row.dif > 0 ? 'text-padel-accent' : row.dif < 0 ? 'text-rose-400' : 'text-slate-300'}">${difStr}</div>
+        </div>
+    `;
+
+    document.getElementById('ind-detail-partners').innerHTML = `
+        <div class="space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">Ya jugó con (${playedPartners.length})</div>
+            <div class="flex flex-wrap gap-1.5">
+                ${playedPartners.length
+                    ? playedPartners.map(n => `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs font-semibold">${escapeHtml(n)}</span>`).join('')
+                    : '<span class="text-xs text-slate-500">Ninguno todavía</span>'}
+            </div>
+        </div>
+        <div class="space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Le falta jugar con (${pendingPartners.length})</div>
+            <div class="flex flex-wrap gap-1.5">
+                ${pendingPartners.length
+                    ? pendingPartners.map(n => `<span class="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs font-semibold">${escapeHtml(n)}</span>`).join('')
+                    : '<span class="text-xs text-slate-500">Completó todas sus parejas</span>'}
+            </div>
+        </div>
+    `;
+
+    const sections = [];
+    if (playingMatches.length) {
+        sections.push(`
+            <div class="space-y-1.5">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-padel-accent">En cancha ahora</div>
+                ${playingMatches.map(m => `
+                    <div class="rounded-xl bg-padel-dark border border-padel-accent/40 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <span class="font-bold text-white truncate">Con <span class="text-padel-accent">${escapeHtml(m.partnerName)}</span> vs ${escapeHtml(m.oppNames)}</span>
+                        <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-bold shrink-0">Cancha ${m.court}</span>
+                    </div>
+                `).join('')}
+            </div>
+        `);
+    }
+
+    sections.push(`
+        <div class="space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">Partidos jugados (${doneMatches.length})</div>
+            ${doneMatches.length ? doneMatches.map(m => {
+                const win = m.myScore > m.oppScore;
+                const draw = m.myScore === m.oppScore;
+                const badgeCls = win
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : (draw ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30');
+                return `
+                    <div class="rounded-xl bg-padel-dark/90 border border-slate-700/80 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0 truncate">
+                            <span class="text-slate-500 mr-1">#${m.matchNumber}</span>
+                            <span class="font-bold text-white">con ${escapeHtml(m.partnerName)}</span>
+                            <span class="text-slate-400"> vs ${escapeHtml(m.oppNames)}</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-lg border font-black shrink-0 ${badgeCls}">${m.myScore} : ${m.oppScore}</span>
+                    </div>
+                `;
+            }).join('') : '<p class="text-xs text-slate-500">Sin partidos finalizados todavía.</p>'}
+        </div>
+    `);
+
+    if (pendingMatches.length) {
+        sections.push(`
+            <div class="space-y-1.5">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Próximos partidos (${pendingMatches.length})</div>
+                ${pendingMatches.map(m => `
+                    <div class="rounded-xl bg-padel-dark/60 border border-slate-800 px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0 truncate text-slate-300">
+                            <span class="text-slate-500 mr-1">#${m.matchNumber}</span>
+                            con <strong class="text-white">${escapeHtml(m.partnerName)}</strong> vs ${escapeHtml(m.oppNames)}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        `);
+    }
+
+    document.getElementById('ind-detail-matches').innerHTML = sections.join('');
+    document.getElementById('ind-player-detail-modal').classList.remove('hidden');
+}
+
+function closeIndPlayerDetailModal() {
+    document.getElementById('ind-player-detail-modal').classList.add('hidden');
 }
 
 function updateIndProgress() {

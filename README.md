@@ -43,14 +43,20 @@ Aplicación web interactiva (con soporte **PWA offline**) para organizar y admin
   * `js/doubles.js`: Flujo y UI de Torneo de Duplas.
   * `js/excel.js`: Generación de libros Excel con **ExcelJS**.
   * `js/app.js`: Inicialización, temporizador, Modo TV, PWA y modales compartidos.
-* **Tailwind CSS** (vía CDN) y **Font Awesome** para diseño responsive en modo oscuro.
+* **Tailwind CSS** precompilado y minificado en `css/styles.css` (sin dependencia del CDN en tiempo de ejecución) y **Font Awesome** para diseño responsive en modo oscuro.
 
 ---
 
 ## Uso, Despliegue y Tests
 
 1. Funciona sin paso de compilación: podés abrir `index.html` o publicarlo directamente en **GitHub Pages** / **Netlify**.
-2. Para ejecutar los tests unitarios de la lógica del torneo (requiere Node.js 18+):
+2. Si modificás clases de Tailwind en `index.html` o `js/*.js`, recompilá el CSS minificado con:
+
+```bash
+npx --yes tailwindcss@3.4.17 -c tailwind.config.js -i src/input.css -o css/styles.css --minify
+```
+
+3. Para ejecutar los tests unitarios de la lógica del torneo (requiere Node.js 18+):
 
 ```bash
 node --test tests/logic.test.js

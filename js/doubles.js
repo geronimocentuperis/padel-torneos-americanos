@@ -122,6 +122,10 @@ function updateDblConfigUI() {
     document.getElementById('dbl-pts-win').value = state.dbl.ptsWin;
     document.getElementById('dbl-pts-draw').value = state.dbl.ptsDraw;
     document.getElementById('dbl-pts-loss').value = state.dbl.ptsLoss;
+    const titleInput = document.getElementById('dbl-title-input');
+    if (titleInput && !state.dbl.started) {
+        titleInput.value = state.dbl.title || '';
+    }
 }
 
 function renderDblPairsInputs() {
@@ -220,10 +224,13 @@ function handleStartDoublesTournament(e) {
         z.matches = window.PadelLogic.buildBalancedZoneMatches(z.id, z.pairIds, state.dbl.setsMode);
     });
 
+    const rawTitle = (document.getElementById('dbl-title-input')?.value || '').trim();
     state.activeMode = 'doubles';
     state.dbl = {
         ...state.dbl,
         started: true,
+        title: rawTitle,
+        exportTitle: rawTitle,
         pairs,
         zones,
         knockout: {
@@ -244,8 +251,14 @@ function showDoublesView() {
     document.getElementById('individual-view').classList.add('hidden');
     document.getElementById('doubles-view').classList.remove('hidden');
     document.getElementById('header-actions').classList.remove('hidden');
-    document.getElementById('header-title').innerHTML = `DUPLAS <span class="text-padel-accent">${state.dbl.pairsCount}</span>`;
-    document.getElementById('header-subtitle').textContent = `${state.dbl.zonesCount} Zonas • ${getMatchFormatSummaryString(state.dbl)}`;
+    const customTitle = (state.dbl.title || state.dbl.exportTitle || '').trim();
+    if (customTitle) {
+        document.getElementById('header-title').textContent = customTitle;
+        document.getElementById('header-subtitle').textContent = `Duplas ${state.dbl.pairsCount} • ${state.dbl.zonesCount} Zonas • ${getMatchFormatSummaryString(state.dbl)}`;
+    } else {
+        document.getElementById('header-title').innerHTML = `DUPLAS <span class="text-padel-accent">${state.dbl.pairsCount}</span>`;
+        document.getElementById('header-subtitle').textContent = `${state.dbl.zonesCount} Zonas • ${getMatchFormatSummaryString(state.dbl)}`;
+    }
 
     const startsAtSemi = state.dbl.qualRule === 'TOP2_EACH2_SEMI';
     document.getElementById('dbl-knockout-tab-label').textContent = startsAtSemi ? 'Semis y Final' : 'Cuartos, Semis y Final';

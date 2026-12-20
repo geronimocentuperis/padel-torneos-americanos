@@ -34,7 +34,7 @@ function getTodayIsoDate() {
 
 function openExportModal() {
     const modeState = state.activeMode === 'doubles' ? state.dbl : state.ind;
-    document.getElementById('export-title-input').value = modeState.exportTitle || '';
+    document.getElementById('export-title-input').value = modeState.title || modeState.exportTitle || '';
     document.getElementById('export-date-input').value = getTodayIsoDate();
     document.getElementById('export-unfinished-note').classList.toggle('hidden', isCurrentTournamentFinished());
     document.getElementById('export-modal').classList.remove('hidden');
@@ -289,7 +289,13 @@ async function downloadResultsExcel() {
     const defaultTitle = isDbl ? `Torneo de Duplas (${state.dbl.pairsCount} parejas)` : `Americano Individual (${state.ind.players.length} jugadores)`;
     const title = rawTitle || defaultTitle;
 
-    if (isDbl) state.dbl.exportTitle = rawTitle; else state.ind.exportTitle = rawTitle;
+    if (isDbl) {
+        state.dbl.exportTitle = rawTitle;
+        if (rawTitle) state.dbl.title = rawTitle;
+    } else {
+        state.ind.exportTitle = rawTitle;
+        if (rawTitle) state.ind.title = rawTitle;
+    }
     saveState();
 
     const btn = document.getElementById('btn-export-download');

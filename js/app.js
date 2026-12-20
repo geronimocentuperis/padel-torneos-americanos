@@ -371,8 +371,14 @@ function renderTvModeContent() {
         const allZonesDone = isAllZoneMatchesDone();
         const fin = state.dbl.knockout?.f?.[0];
         const champId = window.PadelLogic.getKnockoutWinnerId(fin, state.dbl.tbAt);
-        titleEl.innerHTML = `TORNEO DE DUPLAS <span class="text-padel-accent">${state.dbl.pairsCount}</span>`;
-        subEl.textContent = `${state.dbl.zonesCount} Zonas • ${getMatchFormatSummaryString(state.dbl)}`;
+        const customTitle = (state.dbl.title || state.dbl.exportTitle || '').trim();
+        if (customTitle) {
+            titleEl.textContent = customTitle;
+            subEl.textContent = `Torneo de Duplas (${state.dbl.pairsCount}) • ${state.dbl.zonesCount} Zonas • ${getMatchFormatSummaryString(state.dbl)}`;
+        } else {
+            titleEl.innerHTML = `TORNEO DE DUPLAS <span class="text-padel-accent">${state.dbl.pairsCount}</span>`;
+            subEl.textContent = `${state.dbl.zonesCount} Zonas • ${getMatchFormatSummaryString(state.dbl)}`;
+        }
 
         const champBanner = (champId !== null && champId !== undefined)
             ? `<div class="rounded-2xl bg-gradient-to-r from-amber-500/25 via-padel-accent/20 to-amber-500/25 border-2 border-amber-400/70 p-5 text-center mb-6">
@@ -455,8 +461,14 @@ function renderTvModeContent() {
     const pts = getIndPointsTarget();
     const done = state.ind.matches.filter(m => m.status === 'DONE').length;
     const total = state.ind.matches.length;
-    titleEl.innerHTML = `AMERICANO <span class="text-padel-accent">${state.ind.players.length}</span>`;
-    subEl.textContent = `${courts} ${courts === 1 ? 'Cancha' : 'Canchas'} • ${pts > 0 ? `a ${pts} puntos` : 'Puntaje libre'} • ${done}/${total} jugados`;
+    const customIndTitle = (state.ind.title || state.ind.exportTitle || '').trim();
+    if (customIndTitle) {
+        titleEl.textContent = customIndTitle;
+        subEl.textContent = `Americano ${state.ind.players.length} • ${courts} ${courts === 1 ? 'Cancha' : 'Canchas'} • ${pts > 0 ? `a ${pts} puntos` : 'Puntaje libre'} • ${done}/${total} jugados`;
+    } else {
+        titleEl.innerHTML = `AMERICANO <span class="text-padel-accent">${state.ind.players.length}</span>`;
+        subEl.textContent = `${courts} ${courts === 1 ? 'Cancha' : 'Canchas'} • ${pts > 0 ? `a ${pts} puntos` : 'Puntaje libre'} • ${done}/${total} jugados`;
+    }
 
     const activeMatches = [];
     for (let c = 1; c <= courts; c++) {
@@ -723,7 +735,10 @@ function formatKnockoutMatchForWhatsApp(m, labelPrefix) {
 async function copyWhatsAppSummary() {
     let text = '';
     if (state.activeMode === 'doubles' && state.dbl.started) {
-        text = `🎾 *TORNEO DE DUPLAS (${state.dbl.pairsCount} PAREJAS)* 🎾\n_${getMatchFormatSummaryString(state.dbl)}_\n\n`;
+        const customDblTitle = (state.dbl.title || state.dbl.exportTitle || '').trim();
+        text = customDblTitle
+            ? `🎾 *${customDblTitle.toUpperCase()}* 🎾\n_Torneo de Duplas (${state.dbl.pairsCount} parejas) • ${getMatchFormatSummaryString(state.dbl)}_\n\n`
+            : `🎾 *TORNEO DE DUPLAS (${state.dbl.pairsCount} PAREJAS)* 🎾\n_${getMatchFormatSummaryString(state.dbl)}_\n\n`;
         state.dbl.zones.forEach(z => {
             const rows = calculateZoneStandings(z);
             text += `*${z.name}*\n`;
@@ -771,7 +786,10 @@ async function copyWhatsAppSummary() {
         }
     } else {
         const rows = calculateIndStandings();
-        text = `🎾 *AMERICANO INDIVIDUAL (${state.ind.players.length} JUGADORES)* 🎾\n\n`;
+        const customIndTitle = (state.ind.title || state.ind.exportTitle || '').trim();
+        text = customIndTitle
+            ? `🎾 *${customIndTitle.toUpperCase()}* 🎾\n_Americano Individual (${state.ind.players.length} jugadores)_\n\n`
+            : `🎾 *AMERICANO INDIVIDUAL (${state.ind.players.length} JUGADORES)* 🎾\n\n`;
         rows.forEach((p, idx) => {
             const difStr = p.dif > 0 ? `+${p.dif}` : `${p.dif}`;
             text += `${idx + 1}. *${p.name}* | Dif: *${difStr}* (PF: ${p.pf} / PC: ${p.pc})\n`;
@@ -809,6 +827,7 @@ function confirmResetTournament() {
     closeAndResetTimer();
     indScoreDrafts = {};
     if (state.activeMode === 'doubles') {
+        state.dbl.title = '';
         state.dbl.exportTitle = '';
         state.dbl.started = false;
         state.dbl.zones = [];
@@ -818,6 +837,7 @@ function confirmResetTournament() {
             f: createEmptyKnockoutRound('f', 1, state.dbl.setsMode)
         };
     } else {
+        state.ind.title = '';
         state.ind.exportTitle = '';
         state.ind.started = false;
         state.ind.matches = [];
