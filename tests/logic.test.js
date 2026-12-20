@@ -12,18 +12,29 @@ test('parseIntOrDefault respeta el valor 0 en lugar de aplicar el fallback', () 
     assert.equal(logic.parseIntOrDefault('abc', 2), 2);
 });
 
-test('buildBalancedMatchPool genera cruces válidos para 6, 8, 10 y 12 jugadores', () => {
-    const expectedMatches = { 6: 15, 8: 14, 10: 23, 12: 33 };
-    for (const n of [6, 8, 10, 12]) {
-        const pool = logic.buildBalancedMatchPool(n);
-        assert.equal(pool.length, expectedMatches[n], `Cantidad de partidos inesperada para ${n} jugadores`);
+test('buildBalancedMatchPool genera cruces válidos y PJ exactos para 6, 8, 10 (8 o 10 PJ) y 12 jugadores', () => {
+    const cases = [
+        { n: 6, opts: {}, expectedMatches: 15, expectedPerPlayer: 10 },
+        { n: 8, opts: {}, expectedMatches: 14, expectedPerPlayer: 7 },
+        { n: 10, opts: { matchesPerPlayer10: 8 }, expectedMatches: 20, expectedPerPlayer: 8 },
+        { n: 10, opts: { matchesPerPlayer10: 10 }, expectedMatches: 25, expectedPerPlayer: 10 },
+        { n: 12, opts: {}, expectedMatches: 33, expectedPerPlayer: 11 }
+    ];
+    for (const { n, opts, expectedMatches, expectedPerPlayer } of cases) {
+        const pool = logic.buildBalancedMatchPool(n, opts);
+        assert.equal(pool.length, expectedMatches, `Cantidad de partidos inesperada para ${n} jugadores`);
+        const pj = Array(n).fill(0);
         for (const m of pool) {
             const playersInMatch = [...m.teamA, ...m.teamB];
             assert.equal(playersInMatch.length, 4);
             assert.equal(new Set(playersInMatch).size, 4, `Jugador duplicado en partido ${m.id} (${n} jugadores)`);
             for (const p of playersInMatch) {
                 assert.ok(p >= 0 && p < n);
+                pj[p]++;
             }
+        }
+        for (let i = 0; i < n; i++) {
+            assert.equal(pj[i], expectedPerPlayer, `Jugador ${i} debería tener ${expectedPerPlayer} PJ en ${n} jugadores`);
         }
     }
 });
@@ -213,7 +224,11 @@ test('assignIndFreeCourts en 10 jugadores / 2 canchas preserva 100% de las parej
         logic.assignIndFreeCourts(players, matches, 2);
     }
 
-    assert.equal(done, 23);
+    assert.equal(done, 20);
+    const finalMetrics = logic.getIndPlayerMetrics(players, matches);
+    for (let i = 0; i < 10; i++) {
+        assert.equal(finalMetrics.gamesPlayed[i], 8, `Jugador ${i} debe terminar con exactamente 8 PJ`);
+    }
     const finalPairs = matches.flatMap(m => [pairKey(m.teamA), pairKey(m.teamB)]).sort();
     assert.deepEqual(finalPairs, initialPairs, 'Todas las parejas originales deben preservarse exactamente');
     for (const m of matches) {

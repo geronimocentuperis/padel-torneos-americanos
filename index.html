@@ -290,6 +290,26 @@
                         </div>
                     </div>
 
+                    <!-- Selector de partidos por jugador exclusivo para 10 jugadores -->
+                    <div id="ind-10p-format-box" class="hidden p-4 rounded-2xl bg-padel-dark/80 border border-sky-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <label class="text-xs font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-scale-balanced"></i> Formato parejo para 10 jugadores
+                            </label>
+                            <p class="text-xs text-slate-400 mt-0.5">Elegí cuántos partidos exactos juega cada persona (todos juegan la misma cantidad).</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 shrink-0">
+                            <button type="button" id="ind-btn-10p-8" onclick="setInd10PlayerFormat(8)" class="px-3 py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent shadow-md text-left">
+                                <div>8 partidos c/u</div>
+                                <div class="text-[10px] font-medium opacity-80">20 totales • sin repetir dupla</div>
+                            </button>
+                            <button type="button" id="ind-btn-10p-10" onclick="setInd10PlayerFormat(10)" class="px-3 py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700 text-left">
+                                <div>10 partidos c/u</div>
+                                <div class="text-[10px] font-medium opacity-80">25 totales • todos con todos</div>
+                            </button>
+                        </div>
+                    </div>
+
                     <form id="ind-players-form" onsubmit="handleStartIndividualTournament(event)">
                         <div id="ind-players-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5"></div>
 

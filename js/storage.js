@@ -14,6 +14,7 @@ let state = {
         playerCount: 12,
         courtCount: 2,
         pointsTarget: 20,
+        matchesPerPlayer10: 8,
         players: Array(12).fill(''),
         matches: [],
         playerFilter: 'ALL',
@@ -50,7 +51,8 @@ function applyParsedState(parsed) {
         ind: {
             ...state.ind,
             ...(parsed.ind || {}),
-            pointsTarget: (parsed.ind && parsed.ind.pointsTarget !== undefined) ? parsed.ind.pointsTarget : 20
+            pointsTarget: (parsed.ind && parsed.ind.pointsTarget !== undefined) ? parsed.ind.pointsTarget : 20,
+            matchesPerPlayer10: (parsed.ind && parsed.ind.matchesPerPlayer10 === 10) ? 10 : 8
         },
         dbl: {
             ...state.dbl,

@@ -51,6 +51,12 @@ function setIndPointsTarget(target) {
     updateIndConfigUI();
 }
 
+function setInd10PlayerFormat(matchesPerPlayer) {
+    if (matchesPerPlayer !== 8 && matchesPerPlayer !== 10) return;
+    state.ind.matchesPerPlayer10 = matchesPerPlayer;
+    updateIndConfigUI();
+}
+
 function updateIndConfigUI() {
     const count = state.ind.playerCount;
     const maxC = getIndMaxCourts(count);
@@ -89,13 +95,28 @@ function updateIndConfigUI() {
             : 'py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700';
     });
 
-    const matchTotals = { 6: 15, 8: 14, 10: 23, 12: 33 };
-    const perPlayer = { 6: '10 partidos', 8: '7 partidos', 10: '9-10 partidos', 12: '11 partidos' };
-    const note10 = count === 10 ? ' (2 jugadores repiten 1 dupla para completar ronda)' : '';
+    const perPlayer10 = state.ind.matchesPerPlayer10 === 10 ? 10 : 8;
+    const box10 = document.getElementById('ind-10p-format-box');
+    if (box10) {
+        box10.classList.toggle('hidden', count !== 10);
+    }
+    [8, 10].forEach(opt => {
+        const btn = document.getElementById(`ind-btn-10p-${opt}`);
+        if (!btn) return;
+        btn.className = opt === perPlayer10
+            ? 'px-3 py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-accent text-padel-dark border-padel-accent shadow-md text-left'
+            : 'px-3 py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer bg-padel-card text-slate-300 border-slate-700 text-left';
+    });
+
+    const matchTotals = { 6: 15, 8: 14, 10: perPlayer10 === 10 ? 25 : 20, 12: 33 };
+    const perPlayer = { 6: '10 partidos', 8: '7 partidos', 10: `${perPlayer10} partidos`, 12: '11 partidos' };
+    const note10 = count === 10
+        ? (perPlayer10 === 10 ? ' (todos juegan con todos + 1 pareja repetida c/u)' : ' (todos juegan igual cantidad, sin repetir pareja)')
+        : '';
     const ptsDesc = pts > 0 ? `a ${pts} puntos` : 'con puntaje libre';
 
     document.getElementById('ind-setup-title').textContent = `Inscripción de los ${count} Jugadores`;
-    document.getElementById('ind-setup-subtitle').textContent = `${perPlayer[count]} por jugador ${ptsDesc} en ${courts} ${courts === 1 ? 'cancha' : 'canchas'}${note10}.`;
+    document.getElementById('ind-setup-subtitle').textContent = `${perPlayer[count]} exactos por jugador ${ptsDesc} en ${courts} ${courts === 1 ? 'cancha' : 'canchas'}${note10}.`;
     document.getElementById('ind-format-summary').textContent = `${perPlayer[count]} por jugador • ${matchTotals[count]} partidos totales`;
     document.getElementById('ind-courts-summary').textContent = maxC === 1 ? 'Máximo 1 cancha con 6 jugadores' : `Hasta ${maxC} canchas simultáneas`;
 
@@ -166,14 +187,16 @@ function handleStartIndividualTournament(e) {
         return;
     }
 
+    const matchesPerPlayer10 = state.ind.matchesPerPlayer10 === 10 ? 10 : 8;
     state.activeMode = 'individual';
     state.ind = {
         started: true,
         playerCount: count,
         courtCount: Math.min(state.ind.courtCount, getIndMaxCourts(count)),
         pointsTarget: getIndPointsTarget(),
+        matchesPerPlayer10,
         players: window.PadelLogic.shuffleArray(names),
-        matches: window.PadelLogic.buildBalancedMatchPool(count),
+        matches: window.PadelLogic.buildBalancedMatchPool(count, { matchesPerPlayer10 }),
         playerFilter: 'ALL',
         mobileTab: 'matches',
         standingsHidden: false

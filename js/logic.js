@@ -137,7 +137,7 @@
         return [];
     }
 
-    function buildBalancedMatchPool(numPlayers) {
+    function buildBalancedMatchPool(numPlayers, options = {}) {
         const n = numPlayers;
         const mod = (x, m) => ((x % m) + m) % m;
         const roundsOfPairs = [];
@@ -176,9 +176,22 @@
                 for (const [pA, pB] of best) registerMatch(pA, pB);
             }
         } else {
-            let pairPool = roundsOfPairs.flat();
-            if (n === 6) pairPool = [...pairPool, ...pairPool];
-            else if (n === 10) pairPool = [...pairPool, pairPool[0]];
+            let pairPool;
+            if (n === 6) {
+                const base = roundsOfPairs.flat();
+                pairPool = [...base, ...base];
+            } else if (n === 10) {
+                const perPlayer10 = options.matchesPerPlayer10 === 10 ? 10 : 8;
+                if (perPlayer10 === 10) {
+                    // 9 rondas (45 parejas) + 1 ronda completa extra (5 parejas) = 50 parejas = 25 partidos (10 PJ exactos c/u)
+                    pairPool = [...roundsOfPairs.flat(), ...roundsOfPairs[0]];
+                } else {
+                    // 8 rondas completas (40 parejas) = 20 partidos (8 PJ exactos c/u, sin repetir pareja)
+                    pairPool = roundsOfPairs.slice(0, 8).flat();
+                }
+            } else {
+                pairPool = roundsOfPairs.flat();
+            }
             pairDisjointPairs(pairPool, opponentCount).forEach(m => registerMatch(m.teamA, m.teamB));
         }
         return allMatches;
