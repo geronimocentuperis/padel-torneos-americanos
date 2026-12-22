@@ -7,9 +7,11 @@ const timerState = {
     open: false,
     durationSeconds: 15 * 60,
     remainingSeconds: 15 * 60,
+    endTimestamp: null,
     running: false,
     intervalId: null
 };
+let sharedAudioCtx = null;
 let tvModeActive = false;
 let deferredInstallPrompt = null;
 
@@ -271,28 +273,59 @@ function setCustomTimerMinutes() {
     setTimerMinutes(el.value);
 }
 
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && timerState.running) {
+        syncTimerTick();
+    }
+});
+
+function getOrCreateAudioContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+        sharedAudioCtx = new AudioCtx();
+    }
+    return sharedAudioCtx;
+}
+
+function unlockTimerAudio() {
+    try {
+        const ctx = getOrCreateAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+        }
+    } catch (e) {}
+}
+
+function syncTimerTick() {
+    if (!timerState.running || !timerState.endTimestamp) return;
+    const nextSecs = Math.max(0, Math.ceil((timerState.endTimestamp - Date.now()) / 1000));
+    if (nextSecs !== timerState.remainingSeconds) {
+        timerState.remainingSeconds = nextSecs;
+        updateTimerDisplay();
+    }
+    if (nextSecs === 0) {
+        stopTimerInterval();
+        timerState.remainingSeconds = 0;
+        updateTimerDisplay();
+        playTimerAlarm();
+        showToast('¡Tiempo de ronda cumplido!');
+    }
+}
+
 function toggleTimerRunning() {
     if (timerState.running) {
         stopTimerInterval();
         updateTimerDisplay();
         return;
     }
+    unlockTimerAudio();
     if (timerState.remainingSeconds <= 0) {
         timerState.remainingSeconds = timerState.durationSeconds;
     }
     timerState.running = true;
-    timerState.intervalId = setInterval(() => {
-        if (timerState.remainingSeconds > 0) {
-            timerState.remainingSeconds--;
-            updateTimerDisplay();
-            if (timerState.remainingSeconds === 0) {
-                stopTimerInterval();
-                updateTimerDisplay();
-                playTimerAlarm();
-                showToast('¡Tiempo de ronda cumplido!');
-            }
-        }
-    }, 1000);
+    timerState.endTimestamp = Date.now() + timerState.remainingSeconds * 1000;
+    timerState.intervalId = setInterval(syncTimerTick, 500);
     updateTimerDisplay();
 }
 
@@ -303,7 +336,11 @@ function resetTimer() {
 }
 
 function stopTimerInterval() {
+    if (timerState.running && timerState.endTimestamp) {
+        timerState.remainingSeconds = Math.max(0, Math.ceil((timerState.endTimestamp - Date.now()) / 1000));
+    }
     timerState.running = false;
+    timerState.endTimestamp = null;
     if (timerState.intervalId) {
         clearInterval(timerState.intervalId);
         timerState.intervalId = null;
@@ -338,22 +375,28 @@ function updateTimerDisplay() {
 
 function playTimerAlarm() {
     try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const beeps = [0, 0.25, 0.5];
-        beeps.forEach(delay => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(880, ctx.currentTime + delay);
-            gain.gain.setValueAtTime(0.18, ctx.currentTime + delay);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + delay);
-            osc.stop(ctx.currentTime + delay + 0.2);
-        });
+        const ctx = getOrCreateAudioContext();
+        if (!ctx) return;
+        const scheduleBeeps = () => {
+            const baseTime = ctx.currentTime;
+            [0, 0.25, 0.5].forEach(delay => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, baseTime + delay);
+                gain.gain.setValueAtTime(0.18, baseTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, baseTime + delay + 0.18);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(baseTime + delay);
+                osc.stop(baseTime + delay + 0.2);
+            });
+        };
+        if (ctx.state === 'suspended') {
+            ctx.resume().then(scheduleBeeps).catch(() => {});
+        } else {
+            scheduleBeeps();
+        }
     } catch (e) {}
 }
 
@@ -600,19 +643,39 @@ function downloadBackupJson() {
 }
 
 function restoreFromParsedBackup(parsed) {
-    if (!parsed || (!parsed.ind && !parsed.dbl)) {
-        showToast('El respaldo no es válido.');
+    const check = window.PadelLogic.validateBackupState(parsed);
+    if (!check.valid) {
+        showToast(check.reason || 'El respaldo no es válido.');
         return false;
     }
-    applyParsedState(parsed);
-    indScoreDrafts = {};
-    saveState();
-    closeBackupModal();
-    if (state.activeMode === 'doubles' && state.dbl.started) showDoublesView();
-    else if (state.activeMode === 'individual' && state.ind.started) { fillIndFreeCourts(); showIndividualView(); }
-    else showSetupView();
-    showToast('¡Torneo restaurado!');
-    return true;
+
+    const prevSnapshot = JSON.parse(JSON.stringify(state));
+    try {
+        applyParsedState(parsed);
+        indEditingMatchId = null;
+        indScoreDrafts = {};
+        if (state.activeMode === 'doubles' && state.dbl.started) {
+            showDoublesView();
+        } else if (state.activeMode === 'individual' && state.ind.started) {
+            fillIndFreeCourts();
+            showIndividualView();
+        } else {
+            selectTournamentMode(state.activeMode || 'individual', false);
+            updateIndConfigUI();
+            renderIndPlayerInputs();
+            updateDblConfigUI();
+            renderDblPairsInputs();
+            showSetupView();
+        }
+        saveState();
+        closeBackupModal();
+        showToast('¡Torneo restaurado!');
+        return true;
+    } catch (e) {
+        state = prevSnapshot;
+        showToast('No se pudo restaurar el respaldo porque contiene datos corruptos.');
+        return false;
+    }
 }
 
 function importBackupCode() {

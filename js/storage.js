@@ -7,59 +7,66 @@ const MAX_HISTORY_ITEMS = 20;
 let indEditingMatchId = null;
 let indScoreDrafts = {};
 
-let state = {
-    activeMode: 'individual',
-    ind: {
-        started: false,
-        title: '',
-        playerCount: 12,
-        courtCount: 2,
-        pointsTarget: 20,
-        matchesPerPlayer10: 8,
-        players: Array(12).fill(''),
-        matches: [],
-        playerFilter: 'ALL',
-        mobileTab: 'matches',
-        standingsHidden: false
-    },
-    dbl: {
-        started: false,
-        title: '',
-        pairsCount: 16,
-        zonesCount: 4,
-        qualRule: 'TOP2_EACH4_QF',
-        setsMode: '1_SET',
-        gamesTarget: 6,
-        tbAt: '6-6',
-        tbRule: 'SUDDEN_7',
-        ptsWin: 3,
-        ptsDraw: 1,
-        ptsLoss: 0,
-        pairs: Array(16).fill(''),
-        zones: [],
-        knockout: {
-            qf: [],
-            sf: [],
-            f: []
+function createInitialState() {
+    return {
+        activeMode: 'individual',
+        ind: {
+            started: false,
+            title: '',
+            exportTitle: '',
+            playerCount: 12,
+            courtCount: 2,
+            pointsTarget: 20,
+            matchesPerPlayer10: 8,
+            players: Array(12).fill(''),
+            matches: [],
+            playerFilter: 'ALL',
+            mobileTab: 'matches',
+            standingsHidden: false
         },
-        activeTab: 'zones'
-    }
-};
+        dbl: {
+            started: false,
+            title: '',
+            exportTitle: '',
+            pairsCount: 16,
+            zonesCount: 4,
+            qualRule: 'TOP2_EACH4_QF',
+            setsMode: '1_SET',
+            gamesTarget: 6,
+            tbAt: '6-6',
+            tbRule: 'SUDDEN_7',
+            ptsWin: 3,
+            ptsDraw: 1,
+            ptsLoss: 0,
+            pairs: Array(16).fill(''),
+            zones: [],
+            knockout: {
+                qf: [],
+                sf: [],
+                f: []
+            },
+            activeTab: 'zones'
+        }
+    };
+}
+
+let state = createInitialState();
 
 function applyParsedState(parsed) {
+    const base = createInitialState();
     state = {
-        ...state,
+        ...base,
         ...parsed,
         ind: {
-            ...state.ind,
+            ...base.ind,
             ...(parsed.ind || {}),
             pointsTarget: (parsed.ind && parsed.ind.pointsTarget !== undefined) ? parsed.ind.pointsTarget : 20,
             matchesPerPlayer10: (parsed.ind && parsed.ind.matchesPerPlayer10 === 10) ? 10 : 8
         },
         dbl: {
-            ...state.dbl,
+            ...base.dbl,
             ...(parsed.dbl || {}),
-            knockout: { ...state.dbl.knockout, ...((parsed.dbl && parsed.dbl.knockout) || {}) }
+            knockout: { ...base.dbl.knockout, ...((parsed.dbl && parsed.dbl.knockout) || {}) }
         }
     };
 }
@@ -86,7 +93,9 @@ function loadState() {
     if (raw) {
         try {
             const parsed = JSON.parse(raw);
-            if (parsed) applyParsedState(parsed);
+            if (parsed && (!window.PadelLogic || window.PadelLogic.validateBackupState(parsed).valid)) {
+                applyParsedState(parsed);
+            }
         } catch (e) {}
     }
 }

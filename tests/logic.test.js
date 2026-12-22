@@ -108,6 +108,48 @@ test('validateMatchForConfirmation rechaza empates en llaves y tiebreaks inváli
         'BO3', '6-6', 'SUDDEN_7', true
     );
     assert.equal(incompleteBo3.valid, false);
+
+    // BO3 con 1 set ganado + 1 set empatado (3-3) en llave rechazado (nadie llegó a 2 sets)
+    const bo3OneWinOneDraw = logic.validateMatchForConfirmation(
+        [{ a: 6, b: 4, tbA: null, tbB: null }, { a: 3, b: 3, tbA: null, tbB: null }, { a: null, b: null, tbA: null, tbB: null }],
+        'BO3', '6-6', 'SUDDEN_7', true
+    );
+    assert.equal(bo3OneWinOneDraw.valid, false);
+
+    // BO3 con 2 sets ganados en llave aceptado
+    const bo3Valid = logic.validateMatchForConfirmation(
+        [{ a: 6, b: 4, tbA: null, tbB: null }, { a: 6, b: 2, tbA: null, tbB: null }, { a: null, b: null, tbA: null, tbB: null }],
+        'BO3', '6-6', 'SUDDEN_7', true
+    );
+    assert.equal(bo3Valid.valid, true);
+});
+
+test('validateBackupState rechaza esquemas corruptos y acepta respaldos válidos', () => {
+    assert.equal(logic.validateBackupState(null).valid, false);
+    assert.equal(logic.validateBackupState([]).valid, false);
+    assert.equal(logic.validateBackupState({ foo: 1 }).valid, false);
+    assert.equal(logic.validateBackupState({ ind: { players: 'no-array' } }).valid, false);
+    assert.equal(
+        logic.validateBackupState({
+            activeMode: 'individual',
+            ind: { started: true, players: ['A', 'B', 'C', 'D'], matches: [{ teamA: [0, 99], teamB: [2, 3] }] }
+        }).valid,
+        false
+    );
+    assert.equal(
+        logic.validateBackupState({
+            activeMode: 'doubles',
+            dbl: { started: true, pairs: ['A/B', 'C/D'], zones: 'invalid' }
+        }).valid,
+        false
+    );
+    assert.equal(
+        logic.validateBackupState({
+            activeMode: 'individual',
+            ind: { started: true, players: ['A', 'B', 'C', 'D'], matches: [{ teamA: [0, 1], teamB: [2, 3] }] }
+        }).valid,
+        true
+    );
 });
 
 test('calculateZoneStandings aplica 0 pts por empate y desempate por enfrentamiento directo', () => {

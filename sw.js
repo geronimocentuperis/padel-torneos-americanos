@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'padel-pro-cache-v8';
+const CACHE_NAME = 'padel-pro-cache-v9';
 const LOCAL_ASSETS = [
     './',
     './index.html',
@@ -36,6 +36,8 @@ self.addEventListener('fetch', (event) => {
     if (req.method !== 'GET') return;
 
     const url = new URL(req.url);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
     const isSameOrigin = url.origin === self.location.origin;
 
     if (isSameOrigin) {
@@ -44,29 +46,42 @@ self.addEventListener('fetch', (event) => {
                 .then((res) => {
                     if (res && res.ok) {
                         const copy = res.clone();
-                        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+                        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)));
                     }
                     return res;
                 })
-                .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+                .catch(() =>
+                    caches.match(req).then((cached) => {
+                        if (cached) return cached;
+                        if (req.mode === 'navigate') {
+                            return caches.match('./index.html').then((doc) => doc || Response.error());
+                        }
+                        return Response.error();
+                    })
+                )
         );
         return;
     }
 
-    // Recursos externos (Tailwind CDN, Font Awesome, Google Fonts, ExcelJS):
-    // Cache-first con actualización en segundo plano para poder operar offline en el club.
+    // Recursos externos (Font Awesome, Google Fonts, ExcelJS):
+    // Cache-first seguro: nunca devuelve undefined ni cachea respuestas opaque/fallidas.
     event.respondWith(
         caches.match(req).then((cached) => {
             const networkFetch = fetch(req)
                 .then((res) => {
-                    if (res && (res.ok || res.type === 'opaque')) {
+                    if (res && res.ok) {
                         const copy = res.clone();
-                        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+                        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)));
                     }
                     return res;
                 })
-                .catch(() => cached);
-            return cached || networkFetch;
+                .catch(() => cached || Response.error());
+
+            if (cached) {
+                event.waitUntil(networkFetch);
+                return cached;
+            }
+            return networkFetch;
         })
     );
 });

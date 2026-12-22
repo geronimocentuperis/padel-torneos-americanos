@@ -646,10 +646,80 @@
         if (requireWinner && ev.winnerSide !== 'A' && ev.winnerSide !== 'B') {
             return { valid: false, reason: 'En llaves eliminatorias debe haber un ganador (no puede terminar empatado).' };
         }
-        if (requireWinner && setsMode === 'BO3' && ev.setsA < 2 && ev.setsB < 2 && scoredSets < 2) {
-            return { valid: false, reason: 'En partidos al mejor de 3 sets se necesitan al menos 2 sets para definir ganador.' };
+        if (requireWinner && setsMode === 'BO3' && ev.setsA < 2 && ev.setsB < 2) {
+            return { valid: false, reason: 'En partidos al mejor de 3 sets una dupla debe ganar 2 sets para definir un ganador.' };
         }
 
+        return { valid: true };
+    }
+
+    function isPlainObject(v) {
+        return !!v && typeof v === 'object' && !Array.isArray(v);
+    }
+
+    function validateBackupState(parsed) {
+        if (!isPlainObject(parsed)) {
+            return { valid: false, reason: 'El respaldo no tiene un formato JSON válido.' };
+        }
+        if (!isPlainObject(parsed.ind) && !isPlainObject(parsed.dbl)) {
+            return { valid: false, reason: 'El respaldo no contiene datos de torneo.' };
+        }
+        if (parsed.activeMode !== undefined && parsed.activeMode !== 'individual' && parsed.activeMode !== 'doubles') {
+            return { valid: false, reason: 'Modalidad de torneo no válida en el respaldo.' };
+        }
+        if (parsed.ind !== undefined) {
+            if (!isPlainObject(parsed.ind)) {
+                return { valid: false, reason: 'Datos de Americano inválidos en el respaldo.' };
+            }
+            if (parsed.ind.players !== undefined && (!Array.isArray(parsed.ind.players) || !parsed.ind.players.every(p => typeof p === 'string'))) {
+                return { valid: false, reason: 'Lista de jugadores inválida en el respaldo.' };
+            }
+            if (parsed.ind.matches !== undefined) {
+                if (!Array.isArray(parsed.ind.matches)) {
+                    return { valid: false, reason: 'Lista de partidos de Americano inválida en el respaldo.' };
+                }
+                const pLen = Array.isArray(parsed.ind.players) ? parsed.ind.players.length : 0;
+                for (const m of parsed.ind.matches) {
+                    if (!isPlainObject(m) || !Array.isArray(m.teamA) || !Array.isArray(m.teamB) || m.teamA.length !== 2 || m.teamB.length !== 2) {
+                        return { valid: false, reason: 'Un partido del Americano tiene estructura inválida.' };
+                    }
+                    if (parsed.ind.started) {
+                        const indices = [...m.teamA, ...m.teamB];
+                        if (indices.some(idx => !Number.isInteger(idx) || idx < 0 || idx >= pLen)) {
+                            return { valid: false, reason: 'Un partido del Americano referencia jugadores fuera de rango.' };
+                        }
+                    }
+                }
+            }
+        }
+        if (parsed.dbl !== undefined) {
+            if (!isPlainObject(parsed.dbl)) {
+                return { valid: false, reason: 'Datos de Duplas inválidos en el respaldo.' };
+            }
+            if (parsed.dbl.pairs !== undefined && (!Array.isArray(parsed.dbl.pairs) || !parsed.dbl.pairs.every(p => typeof p === 'string'))) {
+                return { valid: false, reason: 'Lista de duplas inválida en el respaldo.' };
+            }
+            if (parsed.dbl.zones !== undefined) {
+                if (!Array.isArray(parsed.dbl.zones)) {
+                    return { valid: false, reason: 'Lista de zonas inválida en el respaldo.' };
+                }
+                for (const z of parsed.dbl.zones) {
+                    if (!isPlainObject(z) || !Array.isArray(z.pairIds) || !Array.isArray(z.matches)) {
+                        return { valid: false, reason: 'Una zona del respaldo tiene estructura inválida.' };
+                    }
+                }
+            }
+            if (parsed.dbl.knockout !== undefined) {
+                if (!isPlainObject(parsed.dbl.knockout)) {
+                    return { valid: false, reason: 'Estructura de llaves inválida en el respaldo.' };
+                }
+                for (const key of ['qf', 'sf', 'f']) {
+                    if (parsed.dbl.knockout[key] !== undefined && !Array.isArray(parsed.dbl.knockout[key])) {
+                        return { valid: false, reason: `Ronda ${key} inválida en el respaldo.` };
+                    }
+                }
+            }
+        }
         return { valid: true };
     }
 
@@ -938,6 +1008,7 @@
         evaluateMatchSets,
         isValidTiebreakScore,
         validateMatchForConfirmation,
+        validateBackupState,
         createEmptySetsForMode,
         buildBalancedZoneMatches,
         calculateZoneStandings,
