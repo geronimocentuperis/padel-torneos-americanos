@@ -909,9 +909,9 @@
     <!-- ========================================================= -->
     <!-- MODAL: DETALLE DE JUGADOR (AMERICANO)                     -->
     <!-- ========================================================= -->
-    <div id="ind-player-detail-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeIndPlayerDetailModal()">
-        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+    <div id="ind-player-detail-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden overscroll-contain" onclick="if(event.target===this)closeIndPlayerDetailModal()">
+        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col p-5 sm:p-6 shadow-2xl space-y-4 overflow-hidden">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700 shrink-0">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-padel-accent/20 text-padel-accent flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-user"></i>
@@ -926,9 +926,11 @@
                 </button>
             </div>
 
-            <div id="ind-detail-stats" class="grid grid-cols-4 gap-2"></div>
-            <div id="ind-detail-partners" class="space-y-3 pt-1 border-t border-slate-700/70"></div>
-            <div id="ind-detail-matches" class="space-y-3 max-h-64 overflow-y-auto pr-1 pt-1 border-t border-slate-700/70"></div>
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-4">
+                <div id="ind-detail-stats" class="grid grid-cols-4 gap-2"></div>
+                <div id="ind-detail-partners" class="space-y-3 pt-1 border-t border-slate-700/70"></div>
+                <div id="ind-detail-matches" class="space-y-3 pt-1 border-t border-slate-700/70"></div>
+            </div>
         </div>
     </div>
 

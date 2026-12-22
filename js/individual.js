@@ -883,10 +883,13 @@ function openIndPlayerDetailModal(playerIdx) {
 
     document.getElementById('ind-detail-matches').innerHTML = sections.join('');
     document.getElementById('ind-player-detail-modal').classList.remove('hidden');
+    if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
 }
 
 function closeIndPlayerDetailModal() {
-    document.getElementById('ind-player-detail-modal').classList.add('hidden');
+    const modal = document.getElementById('ind-player-detail-modal');
+    if (modal) modal.classList.add('hidden');
+    if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
 }
 
 function updateIndProgress() {

@@ -28,9 +28,30 @@ window.addEventListener('beforeunload', (e) => {
     }
 });
 
+const SCROLL_LOCK_MODAL_IDS = [
+    'tv-mode-overlay',
+    'ind-player-detail-modal',
+    'ind-players-modal',
+    'backup-modal',
+    'history-modal',
+    'reset-modal',
+    'export-modal',
+    'ios-install-modal'
+];
+
+function syncBodyScrollLock() {
+    const anyOpen = SCROLL_LOCK_MODAL_IDS.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+    });
+    document.documentElement.classList.toggle('overflow-hidden', anyOpen);
+    document.body.classList.toggle('overflow-hidden', anyOpen);
+}
+
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         if (tvModeActive) exitTvMode();
+        if (typeof closeIndPlayerDetailModal === 'function') closeIndPlayerDetailModal();
         closeHeaderMoreMenu();
     }
 });
@@ -350,7 +371,7 @@ function enterTvMode() {
 
     tvModeActive = true;
     document.getElementById('tv-mode-overlay').classList.remove('hidden');
-    document.body.classList.add('overflow-hidden');
+    syncBodyScrollLock();
     renderTvModeContent();
 }
 
@@ -358,7 +379,7 @@ function exitTvMode() {
     if (!tvModeActive) return;
     tvModeActive = false;
     document.getElementById('tv-mode-overlay').classList.add('hidden');
-    document.body.classList.remove('overflow-hidden');
+    syncBodyScrollLock();
 }
 
 function renderTvModeContent() {
