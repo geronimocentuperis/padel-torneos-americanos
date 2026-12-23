@@ -801,7 +801,7 @@ async function renderCloudModalState() {
             listEl.innerHTML = '<p class="text-xs text-slate-400 py-3 text-center">Todavía no tenés torneos sincronizados en la nube.</p>';
         } else {
             listEl.innerHTML = items.map(item => `
-                <div class="rounded-xl bg-padel-dark/90 border border-slate-700 p-3 flex items-center justify-between gap-2">
+                <div data-cloud-tournament-id="${escapeHtml(item.id)}" class="rounded-xl bg-padel-dark/90 border border-slate-700 p-3 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <span class="text-[10px] font-black uppercase px-1.5 py-0.5 rounded ${item.mode === 'doubles' ? 'bg-sky-500/20 text-sky-300' : 'bg-padel-accent/20 text-padel-accent'}">${item.mode === 'doubles' ? 'Duplas' : 'Americano'}</span>
@@ -832,12 +832,25 @@ async function deleteCloudTournamentById(tournamentId) {
     const ok = window.confirm('¿Eliminar este torneo de la nube? Su link en vivo dejará de funcionar (tu copia local/historial no se borra).');
     if (!ok) return;
 
+    const rowEl = document.querySelector(`[data-cloud-tournament-id="${CSS && CSS.escape ? CSS.escape(tournamentId) : tournamentId}"]`);
+    if (rowEl) {
+        rowEl.style.opacity = '0.5';
+        rowEl.style.pointerEvents = 'none';
+    }
+
     try {
+        if (cloudState.activeTournamentId === tournamentId && cloudState.pendingSyncTimer) {
+            clearTimeout(cloudState.pendingSyncTimer);
+            cloudState.pendingSyncTimer = null;
+            cloudState.hasPendingSync = false;
+        }
+
         const { error } = await cloudState.client
             .from('tournaments')
             .delete()
             .eq('id', tournamentId)
-            .eq('owner_id', cloudState.user.id);
+            .eq('owner_id', cloudState.user.id)
+            .select('id');
         if (error) throw error;
 
         if (cloudState.activeTournamentId === tournamentId) {
@@ -845,9 +858,22 @@ async function deleteCloudTournamentById(tournamentId) {
             cloudState.syncStatus = 'idle';
             updateCloudHeaderUI();
         }
+
+        if (rowEl) {
+            rowEl.remove();
+            const listEl = document.getElementById('cloud-tournaments-list');
+            if (listEl && !listEl.querySelector('[data-cloud-tournament-id]')) {
+                listEl.innerHTML = '<p class="text-xs text-slate-400 py-3 text-center">Todavía no tenés torneos sincronizados en la nube.</p>';
+            }
+        } else {
+            await renderCloudModalState();
+        }
         showToast('Torneo eliminado de la nube.');
-        await renderCloudModalState();
     } catch (e) {
+        if (rowEl) {
+            rowEl.style.opacity = '';
+            rowEl.style.pointerEvents = '';
+        }
         showToast(e.message || 'No se pudo eliminar el torneo de la nube.');
     }
 }
