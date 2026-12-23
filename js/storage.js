@@ -79,6 +79,10 @@ function saveState() {
     const badge = document.getElementById('save-indicator');
     const hasStarted = !!(state.ind.started || state.dbl.started);
     if (badge) badge.classList.toggle('hidden', !hasStarted);
+    if (typeof isTvModeActive === 'function' && isTvModeActive() && typeof renderTvModeContent === 'function' && !(typeof isCloudViewerMode === 'function' && isCloudViewerMode())) {
+        renderTvModeContent();
+    }
+    if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
 }
 
 function loadState() {

@@ -22,7 +22,7 @@
 <body class="court-pattern text-slate-100 min-h-screen flex flex-col antialiased selection:bg-padel-accent selection:text-padel-dark">
 
     <!-- Barra Superior -->
-    <header class="sticky top-0 z-30 bg-padel-dark/90 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <header id="app-header" class="sticky top-0 z-30 bg-padel-dark/90 backdrop-blur-md border-b border-slate-800 shadow-lg">
         <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <img src="icons/icon.svg" alt="Pádel Pro" class="w-10 h-10 rounded-xl shadow-md shadow-lime-500/20 border border-slate-700/80 shrink-0" />
@@ -42,11 +42,18 @@
                 </div>
             </div>
 
-            <!-- Botón instalar PWA (visible cuando es instalable) -->
-            <button id="btn-install-pwa" type="button" onclick="triggerInstallPwa()" class="hidden px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-xs font-extrabold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shrink-0" title="Instalar como aplicación en tu celular">
-                <i class="fa-solid fa-mobile-screen-button text-padel-accent"></i>
-                <span>Instalar App</span>
-            </button>
+            <!-- Botón cuenta organizador + instalar PWA -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="btn-cloud-account" type="button" onclick="openCloudModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0" title="Cuenta de organizador y sincronización en la nube">
+                    <span id="btn-cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <i class="fa-solid fa-cloud text-sky-400"></i>
+                    <span id="btn-cloud-account-label">Cuenta</span>
+                </button>
+                <button id="btn-install-pwa" type="button" onclick="triggerInstallPwa()" class="hidden px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-xs font-extrabold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shrink-0" title="Instalar como aplicación en tu celular">
+                    <i class="fa-solid fa-mobile-screen-button text-padel-accent"></i>
+                    <span>Instalar App</span>
+                </button>
+            </div>
 
             <!-- Controles globales -->
             <div id="header-actions" class="hidden w-full sm:w-auto flex items-center justify-end gap-1.5 sm:gap-2">
@@ -54,6 +61,10 @@
                 <button id="btn-toggle-timer" onclick="toggleTimerBar()" class="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold items-center gap-2 transition active:scale-95 cursor-pointer" title="Temporizador de ronda">
                     <i class="fa-solid fa-stopwatch text-sky-400"></i>
                     <span>Timer</span>
+                </button>
+                <button onclick="openLiveShareModal()" class="hidden lg:flex px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-xs sm:text-sm font-semibold items-center gap-2 transition active:scale-95 cursor-pointer" title="Compartir link en vivo y QR para jugadores">
+                    <i class="fa-solid fa-tower-broadcast text-indigo-300"></i>
+                    <span>En Vivo</span>
                 </button>
                 <button onclick="enterTvMode()" class="hidden lg:flex px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-semibold items-center gap-2 transition active:scale-95 cursor-pointer" title="Vista TV / Proyector">
                     <i class="fa-solid fa-tv text-indigo-300"></i>
@@ -91,6 +102,9 @@
                         <button type="button" onclick="closeHeaderMoreMenu();toggleTimerBar()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
                             <i class="fa-solid fa-stopwatch text-sky-400 w-4 text-center"></i> Temporizador
                         </button>
+                        <button type="button" onclick="closeHeaderMoreMenu();openLiveShareModal()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-indigo-200 flex items-center gap-2.5 cursor-pointer">
+                            <i class="fa-solid fa-tower-broadcast text-indigo-300 w-4 text-center"></i> Link en vivo / QR
+                        </button>
                         <button type="button" onclick="closeHeaderMoreMenu();enterTvMode()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
                             <i class="fa-solid fa-tv text-indigo-300 w-4 text-center"></i> Modo TV
                         </button>
@@ -108,6 +122,63 @@
 
     <!-- Contenedor Principal -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ========================================================= -->
+        <!-- PANTALLA INICIAL: SOLO LOGIN / REGISTRO                   -->
+        <!-- ========================================================= -->
+        <section id="login-gate-view" class="hidden min-h-[82vh] flex items-center justify-center py-6">
+            <div class="w-full max-w-md bg-padel-card/95 border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+                <div class="flex flex-col items-center text-center gap-3">
+                    <img src="icons/icon.svg" alt="Pádel Pro" class="w-16 h-16 rounded-2xl shadow-lg shadow-lime-500/20 border border-slate-700/80" />
+                    <div>
+                        <h1 class="font-extrabold text-2xl sm:text-3xl tracking-tight text-white">
+                            PÁDEL <span class="text-padel-accent">PRO</span>
+                        </h1>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">Ingresá con tu cuenta de organizador</p>
+                    </div>
+                </div>
+
+                <form id="login-gate-form" class="space-y-3.5" onsubmit="handleGateAuthSubmit(event, 'login')">
+                    <div class="space-y-1.5">
+                        <label for="gate-email-input" class="text-xs font-bold text-slate-300 uppercase">Email</label>
+                        <input type="email" id="gate-email-input" required autocomplete="email" placeholder="organizador@club.com"
+                            class="w-full px-3.5 py-3 rounded-xl bg-padel-dark border border-slate-600 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" />
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="gate-password-input" class="text-xs font-bold text-slate-300 uppercase">Contraseña</label>
+                        <input type="password" id="gate-password-input" required minlength="6" autocomplete="current-password" placeholder="Mínimo 6 caracteres"
+                            class="w-full px-3.5 py-3 rounded-xl bg-padel-dark border border-slate-600 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" />
+                    </div>
+                    <div id="gate-club-wrapper" class="hidden space-y-1.5">
+                        <label for="gate-club-input" class="text-xs font-bold text-slate-300 uppercase">Club / Organizador</label>
+                        <input type="text" id="gate-club-input" maxlength="60" placeholder="Ej: Pádel Norte"
+                            class="w-full px-3.5 py-3 rounded-xl bg-padel-dark border border-slate-600 focus:border-padel-accent text-sm text-white placeholder-slate-500 outline-none transition" />
+                    </div>
+
+                    <div id="gate-auth-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2">
+                        <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                        <span id="gate-auth-error-text"></span>
+                    </div>
+
+                    <div id="gate-auth-info" class="hidden p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs flex items-center gap-2">
+                        <i class="fa-solid fa-circle-check shrink-0"></i>
+                        <span id="gate-auth-info-text"></span>
+                    </div>
+
+                    <button id="btn-gate-login" type="submit" class="w-full py-3 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-sm font-extrabold transition shadow-lg active:scale-[0.99] cursor-pointer">
+                        Ingresar
+                    </button>
+
+                    <button id="btn-gate-toggle-mode" type="button" onclick="toggleGateAuthMode()" class="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer">
+                        ¿No tenés cuenta? Crear cuenta
+                    </button>
+                </form>
+
+                <p class="text-[11px] text-slate-500 text-center leading-relaxed">
+                    ¿Sos jugador? Pedile al organizador el link en vivo o escaneá el QR del torneo.
+                </p>
+            </div>
+        </section>
 
         <!-- Barra de Temporizador de Ronda -->
         <div id="round-timer-bar" class="hidden mb-5 bg-padel-card border border-sky-500/40 rounded-2xl p-3.5 sm:p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
@@ -831,7 +902,7 @@
                 </div>
                 <div class="flex items-center gap-3">
                     <span id="tv-timer-pill" class="hidden px-4 py-2 rounded-xl bg-padel-card border border-sky-500/40 font-mono font-black text-lg text-padel-accent"></span>
-                    <button type="button" onclick="exitTvMode()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer">
+                    <button id="tv-exit-btn" type="button" onclick="exitTvMode()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer">
                         <i class="fa-solid fa-compress"></i> Salir Modo TV
                     </button>
                 </div>
@@ -909,7 +980,7 @@
     <!-- ========================================================= -->
     <!-- MODAL: DETALLE DE JUGADOR (AMERICANO)                     -->
     <!-- ========================================================= -->
-    <div id="ind-player-detail-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden overscroll-contain" onclick="if(event.target===this)closeIndPlayerDetailModal()">
+    <div id="ind-player-detail-modal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden overscroll-contain" onclick="if(event.target===this)closeIndPlayerDetailModal()">
         <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col p-5 sm:p-6 shadow-2xl space-y-4 overflow-hidden">
             <div class="flex items-center justify-between pb-3 border-b border-slate-700 shrink-0">
                 <div class="flex items-center gap-2.5 min-w-0">
@@ -961,14 +1032,152 @@
         </div>
     </div>
 
+    <!-- ========================================================= -->
+    <!-- MODAL: CUENTA DE ORGANIZADOR / NUBE (SUPABASE)            -->
+    <!-- ========================================================= -->
+    <div id="cloud-account-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeCloudModal()">
+        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center">
+                        <i class="fa-solid fa-cloud"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Cuenta de Organizador</h3>
+                        <p class="text-xs text-slate-400">Sincronización en vivo y acceso por licencia.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeCloudModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Estado: Supabase sin configurar -->
+            <div id="cloud-unconfigured-panel" class="space-y-3">
+                <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs leading-relaxed space-y-1.5">
+                    <div class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-circle-info"></i> Falta conectar tu proyecto de Supabase</div>
+                    <p>1. Creá un proyecto gratis en Supabase y ejecutá <code>supabase/schema.sql</code> en el SQL Editor.</p>
+                    <p>2. Pegá tu <strong>Project URL</strong> y <strong>anon public key</strong> en <code>js/config.js</code>.</p>
+                </div>
+                <p class="text-xs text-slate-400">Mientras tanto, la app sigue funcionando 100% normal en modo local y offline.</p>
+            </div>
+
+            <!-- Estado: Login / Registro -->
+            <form id="cloud-auth-panel" class="hidden space-y-3" onsubmit="handleCloudAuthSubmit(event, 'login')">
+                <div class="space-y-1.5">
+                    <label for="cloud-email-input" class="text-xs font-bold text-slate-300 uppercase">Email</label>
+                    <input type="email" id="cloud-email-input" required placeholder="organizador@club.com" class="w-full px-3.5 py-2.5 rounded-xl bg-padel-dark border border-slate-600 focus:border-padel-accent text-sm text-white outline-none" />
+                </div>
+                <div class="space-y-1.5">
+                    <label for="cloud-password-input" class="text-xs font-bold text-slate-300 uppercase">Contraseña</label>
+                    <input type="password" id="cloud-password-input" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 rounded-xl bg-padel-dark border border-slate-600 focus:border-padel-accent text-sm text-white outline-none" />
+                </div>
+                <div class="space-y-1.5">
+                    <label for="cloud-club-input" class="text-xs font-bold text-slate-300 uppercase">Club / Organizador <span class="text-[10px] font-normal normal-case text-slate-400">(solo al crear cuenta)</span></label>
+                    <input type="text" id="cloud-club-input" maxlength="60" placeholder="Ej: Pádel Norte" class="w-full px-3.5 py-2.5 rounded-xl bg-padel-dark border border-slate-600 focus:border-padel-accent text-sm text-white outline-none" />
+                </div>
+
+                <div id="cloud-auth-error" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span id="cloud-auth-error-text"></span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button id="btn-cloud-login" type="submit" class="py-2.5 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold cursor-pointer">
+                        Ingresar
+                    </button>
+                    <button id="btn-cloud-signup" type="button" onclick="handleCloudAuthSubmit(event, 'signup')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold cursor-pointer">
+                        Crear cuenta
+                    </button>
+                </div>
+            </form>
+
+            <!-- Estado: Logueado -->
+            <div id="cloud-profile-panel" class="hidden space-y-4">
+                <div class="p-3.5 rounded-xl bg-padel-dark border border-slate-700 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div id="cloud-profile-email" class="text-sm font-bold text-white truncate"></div>
+                        <div id="cloud-profile-expires" class="text-[11px] text-slate-400 mt-0.5"></div>
+                    </div>
+                    <span id="cloud-profile-status-badge" class="shrink-0"></span>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Mis torneos en la nube</h4>
+                        <button type="button" onclick="refreshOrganizerProfile().then(() => renderCloudModalState())" class="text-[11px] text-sky-400 hover:text-sky-300 font-bold cursor-pointer">
+                            <i class="fa-solid fa-rotate mr-1"></i>Actualizar
+                        </button>
+                    </div>
+                    <div id="cloud-tournaments-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-slate-700/70">
+                    <button type="button" onclick="handleCloudSignOut()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 hover:text-rose-300 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer">
+                        Cerrar sesión
+                    </button>
+                    <button type="button" onclick="closeCloudModal();openLiveShareModal()" class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-xs font-extrabold cursor-pointer">
+                        <i class="fa-solid fa-tower-broadcast mr-1"></i> Link en vivo / QR
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: LINK EN VIVO Y QR PARA JUGADORES / TV              -->
+    <!-- ========================================================= -->
+    <div id="live-share-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeLiveShareModal()">
+        <div class="bg-padel-card border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center">
+                        <i class="fa-solid fa-tower-broadcast"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Transmisión en Vivo</h3>
+                        <p class="text-xs text-slate-400">Los jugadores ven tabla y partidos sin login.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeLiveShareModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center gap-3 p-4 rounded-2xl bg-padel-dark border border-slate-700">
+                <img id="live-share-qr-img" src="" alt="QR en vivo" class="hidden w-48 h-48 rounded-xl bg-white p-1 shadow-lg" />
+                <div class="text-xs text-slate-400">Código del torneo: <strong id="live-share-code" class="font-mono text-sm text-padel-accent tracking-widest">------</strong></div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <input type="text" id="live-share-url-input" readonly class="flex-1 px-3 py-2.5 rounded-xl bg-padel-dark border border-slate-600 text-xs text-slate-200 outline-none" />
+                <button type="button" onclick="copyLiveShareUrl()" class="px-3.5 py-2.5 rounded-xl bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold cursor-pointer shrink-0">
+                    Copiar
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-700/70">
+                <button id="live-share-toggle-public-btn" type="button" onclick="toggleCloudTournamentPublic(!cloudState.isPublic)" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs font-bold cursor-pointer">
+                    Pausar link público
+                </button>
+                <button type="button" onclick="pushTournamentToCloudNow().then(r => { showToast(r.ok ? '¡Sincronizado ahora!' : (r.reason || 'Error')); renderLiveShareModal(); })" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-rotate mr-1"></i> Sincronizar ya
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Notificación Toast -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- ========================================================= -->
     <!-- JAVASCRIPT UNIFICADO: INDIVIDUAL + DUPLAS (8, 10, 12, 16) -->
     <!-- ========================================================= -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
     <script src="js/logic.js"></script>
     <script src="js/storage.js"></script>
+    <script src="js/cloud.js"></script>
     <script src="js/individual.js"></script>
     <script src="js/doubles.js"></script>
     <script src="js/excel.js"></script>

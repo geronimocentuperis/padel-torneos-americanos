@@ -36,6 +36,8 @@ const SCROLL_LOCK_MODAL_IDS = [
     'ind-players-modal',
     'backup-modal',
     'history-modal',
+    'cloud-account-modal',
+    'live-share-modal',
     'reset-modal',
     'export-modal',
     'ios-install-modal'
@@ -76,7 +78,7 @@ function closeHeaderMoreMenu() {
     if (menu) menu.classList.add('hidden');
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     loadState();
     selectTournamentMode(state.activeMode || 'individual', false);
     updateIndConfigUI();
@@ -86,6 +88,12 @@ document.addEventListener('DOMContentLoaded', () => {
     updateTimerPresetHighlight(15);
     updateTimerDisplay();
     initConnectivityAndPwa();
+
+    if (typeof initCloud === 'function') {
+        const isViewer = await initCloud();
+        if (isViewer) return;
+        if (typeof shouldShowLoginGate === 'function' && shouldShowLoginGate()) return;
+    }
 
     if (state.activeMode === 'doubles' && state.dbl.started) {
         showDoublesView();
@@ -488,7 +496,10 @@ function renderTvModeContent() {
                         const rows = calculateZoneStandings(z);
                         return `
                             <div class="bg-padel-card border border-slate-700 rounded-2xl p-4 space-y-3">
-                                <h3 class="text-base font-black text-white">${escapeHtml(z.name)}</h3>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3 class="text-base font-black text-white">${escapeHtml(z.name)}</h3>
+                                    <span class="text-[11px] font-semibold text-slate-400">Tocá una dupla para ver partidos</span>
+                                </div>
                                 <table class="w-full text-left text-sm">
                                     <thead>
                                         <tr class="text-xs uppercase text-slate-400 border-b border-slate-700">
@@ -501,9 +512,12 @@ function renderTvModeContent() {
                                     </thead>
                                     <tbody class="divide-y divide-slate-800">
                                         ${rows.map((r, i) => `
-                                            <tr>
+                                            <tr onclick="openDblPairDetailModal(${r.pairId})" class="cursor-pointer hover:bg-slate-800/70 transition" title="Ver partidos de ${escapeHtml(r.name)}">
                                                 <td class="py-2 font-black text-slate-400">${i + 1}°</td>
-                                                <td class="py-2 font-bold text-white">${escapeHtml(r.name)}</td>
+                                                <td class="py-2 font-bold text-white flex items-center gap-1.5">
+                                                    <span class="truncate">${escapeHtml(r.name)}</span>
+                                                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-500"></i>
+                                                </td>
                                                 <td class="py-2 text-center text-slate-300">${r.pj}</td>
                                                 <td class="py-2 text-center font-bold ${r.gdif > 0 ? 'text-padel-accent' : r.gdif < 0 ? 'text-rose-400' : 'text-slate-400'}">${r.gdif > 0 ? '+' + r.gdif : r.gdif}</td>
                                                 <td class="py-2 text-right font-black text-sky-300">${r.pts}</td>
@@ -573,9 +587,9 @@ function renderTvModeContent() {
                 <p class="text-xs text-slate-400 mt-1">Se revelará al finalizar el torneo.</p>
            </div>`
         : `<div class="bg-padel-card border border-slate-700 rounded-2xl overflow-hidden">
-                <div class="p-4 bg-padel-dark border-b border-slate-700 font-black text-white flex items-center justify-between">
+                <div class="p-4 bg-padel-dark border-b border-slate-700 font-black text-white flex flex-wrap items-center justify-between gap-2">
                     <span>Tabla de Posiciones</span>
-                    <span class="text-xs text-padel-accent">EN VIVO</span>
+                    <span class="text-[11px] font-semibold text-slate-400">Tocá un jugador para ver partidos</span>
                 </div>
                 <table class="w-full text-left text-sm sm:text-base">
                     <thead>
@@ -589,9 +603,12 @@ function renderTvModeContent() {
                     </thead>
                     <tbody class="divide-y divide-slate-800">
                         ${calculateIndStandings().map((p, idx) => `
-                            <tr>
+                            <tr onclick="openIndPlayerDetailModal(${p.idx})" class="cursor-pointer hover:bg-slate-800/70 transition" title="Ver partidos de ${escapeHtml(p.name)}">
                                 <td class="py-2.5 pl-4 font-black text-slate-400">${idx + 1}</td>
-                                <td class="py-2.5 font-bold text-white">${escapeHtml(p.name)}</td>
+                                <td class="py-2.5 font-bold text-white flex items-center gap-1.5">
+                                    <span class="truncate">${escapeHtml(p.name)}</span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-500"></i>
+                                </td>
                                 <td class="py-2.5 text-center text-slate-300">${p.pj}</td>
                                 <td class="py-2.5 text-center text-slate-300">${p.pf}</td>
                                 <td class="py-2.5 pr-4 text-right font-black ${p.dif > 0 ? 'text-padel-accent' : p.dif < 0 ? 'text-rose-400' : 'text-slate-400'}">${p.dif > 0 ? '+' + p.dif : p.dif}</td>
@@ -603,6 +620,106 @@ function renderTvModeContent() {
 
     bodyEl.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">${courtsHtml}${standingsHtml}</div>`;
     updateTimerDisplay();
+}
+
+function openDblPairDetailModal(pairId) {
+    const pairName = state.dbl && state.dbl.pairs ? state.dbl.pairs[pairId] : '';
+    if (!pairName) return;
+
+    const zone = (state.dbl.zones || []).find(z => (z.pairIds || []).includes(pairId));
+    const standings = zone ? calculateZoneStandings(zone) : [];
+    const pos = standings.findIndex(r => r.pairId === pairId) + 1;
+    const row = standings[pos - 1] || { pj: 0, pg: 0, pe: 0, pp: 0, gdif: 0, pts: 0 };
+
+    const doneMatches = [];
+    const pendingMatches = [];
+
+    const collectMatch = (m, label) => {
+        if (m.pairA !== pairId && m.pairB !== pairId) return;
+        const isA = m.pairA === pairId;
+        const oppId = isA ? m.pairB : m.pairA;
+        const oppName = (oppId !== null && oppId !== undefined && state.dbl.pairs[oppId]) ? state.dbl.pairs[oppId] : 'Por definir';
+        const ev = evaluateMatchSets(m.sets);
+        const scoreStr = formatSetsForExport(m.sets) || '';
+        const item = { label, oppName, scoreStr, done: !!m.done, isWin: ev.winnerSide === (isA ? 'A' : 'B'), isDraw: ev.isDraw };
+        if (m.done && ev.hasAnyScore) doneMatches.push(item);
+        else pendingMatches.push(item);
+    };
+
+    if (zone) {
+        (zone.matches || []).forEach(m => collectMatch(m, zone.name));
+    }
+    const ko = state.dbl.knockout || {};
+    (ko.qf || []).forEach(m => collectMatch(m, 'Cuartos'));
+    (ko.sf || []).forEach(m => collectMatch(m, 'Semifinal'));
+    (ko.f || []).forEach(m => collectMatch(m, 'Gran Final'));
+
+    document.getElementById('ind-detail-player-name').textContent = pairName;
+    document.getElementById('ind-detail-player-pos').textContent = zone
+        ? `${zone.name} • Posición #${pos || '-'} • ${row.pts} pts`
+        : 'Torneo de Duplas';
+
+    document.getElementById('ind-detail-stats').innerHTML = `
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">PJ</div>
+            <div class="text-lg font-black text-white">${row.pj}</div>
+        </div>
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-emerald-400">PG</div>
+            <div class="text-lg font-black text-emerald-300">${row.pg}</div>
+        </div>
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-rose-400">PP</div>
+            <div class="text-lg font-black text-rose-300">${row.pp}</div>
+        </div>
+        <div class="rounded-xl bg-padel-dark border border-slate-700 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-sky-400">Dif</div>
+            <div class="text-lg font-black ${row.gdif > 0 ? 'text-padel-accent' : row.gdif < 0 ? 'text-rose-400' : 'text-slate-300'}">${row.gdif > 0 ? '+' + row.gdif : row.gdif}</div>
+        </div>
+    `;
+
+    document.getElementById('ind-detail-partners').innerHTML = '';
+
+    const renderGroup = (title, items, isDone) => {
+        if (!items.length) return '';
+        return `
+            <div class="space-y-2">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider ${isDone ? 'text-slate-300' : 'text-sky-300'}">${title} (${items.length})</h4>
+                <div class="space-y-1.5">
+                    ${items.map(it => {
+                        const badge = isDone
+                            ? (it.isWin
+                                ? '<span class="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">GANÓ</span>'
+                                : (it.isDraw
+                                    ? '<span class="text-[10px] font-black px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">EMP</span>'
+                                    : '<span class="text-[10px] font-black px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">PERD</span>'))
+                            : '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">Pendiente</span>';
+                        return `
+                            <div class="rounded-xl bg-padel-dark border border-slate-700/80 px-3 py-2.5 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">${escapeHtml(it.label)}</div>
+                                    <div class="text-xs sm:text-sm font-bold text-white truncate">vs ${escapeHtml(it.oppName)}</div>
+                                </div>
+                                <div class="text-right shrink-0 space-y-0.5">
+                                    <div>${badge}</div>
+                                    ${isDone && it.scoreStr ? `<div class="text-[11px] font-mono font-bold text-slate-200">${escapeHtml(it.scoreStr)}</div>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    };
+
+    const html = [
+        renderGroup('Partidos restantes', pendingMatches, false),
+        renderGroup('Resultados anteriores', doneMatches, true)
+    ].filter(Boolean).join('');
+
+    document.getElementById('ind-detail-matches').innerHTML = html || '<p class="text-xs text-slate-400 text-center py-4">Sin partidos asignados todavía.</p>';
+    document.getElementById('ind-player-detail-modal').classList.remove('hidden');
+    syncBodyScrollLock();
 }
 
 // =========================================================
@@ -927,6 +1044,7 @@ function confirmResetTournament() {
         state.ind.matches = [];
     }
     saveState();
+    if (typeof clearCloudTournamentLink === 'function') clearCloudTournamentLink();
     updateIndConfigUI();
     renderIndPlayerInputs();
     updateDblConfigUI();
