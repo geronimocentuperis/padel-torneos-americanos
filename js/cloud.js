@@ -809,12 +809,46 @@ async function renderCloudModalState() {
                         </div>
                         <div class="text-xs font-bold text-white truncate mt-1">${escapeHtml(item.title || 'Torneo')}</div>
                     </div>
-                    <button type="button" onclick="loadCloudTournamentById('${item.id}')" class="px-3 py-1.5 rounded-lg bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold cursor-pointer shrink-0">
-                        Abrir
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="loadCloudTournamentById('${item.id}')" class="px-3 py-1.5 rounded-lg bg-padel-accent hover:bg-padel-accentHover text-padel-dark text-xs font-extrabold cursor-pointer">
+                            Abrir
+                        </button>
+                        <button type="button" onclick="deleteCloudTournamentById('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-slate-400 hover:text-rose-200 text-xs cursor-pointer transition" title="Eliminar de la nube">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
                 </div>
             `).join('');
         }
+    }
+}
+
+async function deleteCloudTournamentById(tournamentId) {
+    if (!cloudState.client || !cloudState.user) return;
+    if (!isOrganizerAccountActive()) {
+        showToast('Tu cuenta necesita estar activa para eliminar torneos en la nube.');
+        return;
+    }
+    const ok = window.confirm('¿Eliminar este torneo de la nube? Su link en vivo dejará de funcionar (tu copia local/historial no se borra).');
+    if (!ok) return;
+
+    try {
+        const { error } = await cloudState.client
+            .from('tournaments')
+            .delete()
+            .eq('id', tournamentId)
+            .eq('owner_id', cloudState.user.id);
+        if (error) throw error;
+
+        if (cloudState.activeTournamentId === tournamentId) {
+            clearCloudTournamentLink();
+            cloudState.syncStatus = 'idle';
+            updateCloudHeaderUI();
+        }
+        showToast('Torneo eliminado de la nube.');
+        await renderCloudModalState();
+    } catch (e) {
+        showToast(e.message || 'No se pudo eliminar el torneo de la nube.');
     }
 }
 
