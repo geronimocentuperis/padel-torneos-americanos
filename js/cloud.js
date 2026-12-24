@@ -15,6 +15,7 @@ const cloudState = {
     profile: null,
     activeTournamentId: null,
     shareCode: null,
+    editToken: null,
     isPublic: true,
     syncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'blocked'
     lastSyncedAt: null,
@@ -28,6 +29,23 @@ const cloudState = {
     viewerTitle: ''
 };
 
+function ensureLiveEditToken() {
+    if (cloudState.editToken && cloudState.editToken.length >= 24) {
+        return cloudState.editToken;
+    }
+    const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const arr = (window.crypto && window.crypto.getRandomValues)
+        ? window.crypto.getRandomValues(new Uint8Array(32))
+        : Array.from({ length: 32 }, () => Math.floor(Math.random() * 256));
+    let token = '';
+    for (let i = 0; i < 32; i++) {
+        token += alphabet[arr[i] % alphabet.length];
+    }
+    cloudState.editToken = token;
+    saveCloudMeta();
+    return token;
+}
+
 function loadCloudMeta() {
     try {
         const raw = localStorage.getItem(CLOUD_META_KEY);
@@ -36,6 +54,7 @@ function loadCloudMeta() {
         if (parsed && typeof parsed === 'object') {
             cloudState.activeTournamentId = parsed.activeTournamentId || null;
             cloudState.shareCode = parsed.shareCode || null;
+            cloudState.editToken = parsed.editToken || null;
             cloudState.isPublic = parsed.isPublic !== false;
         }
     } catch (e) {}
@@ -46,6 +65,7 @@ function saveCloudMeta() {
         localStorage.setItem(CLOUD_META_KEY, JSON.stringify({
             activeTournamentId: cloudState.activeTournamentId,
             shareCode: cloudState.shareCode,
+            editToken: cloudState.editToken,
             isPublic: cloudState.isPublic
         }));
     } catch (e) {}
@@ -109,36 +129,39 @@ function getCurrentTournamentTitleForCloud(sourceState = state) {
 
 async function initCloud() {
     loadCloudMeta();
+    const editToken = ensureLiveEditToken();
 
     const params = new URLSearchParams(window.location.search);
     const viewerCode = (params.get('t') || '').trim().toUpperCase();
-
-    if (!viewerCode && !isCloudAuthEnabled()) {
-        updateCloudHeaderUI();
-        applyAuthGateUI();
-        return false;
-    }
 
     cloudState.configured = isCloudConfigured();
     if (cloudState.configured) {
         const cfg = window.PADEL_CLOUD_CONFIG;
         cloudState.client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
             auth: {
-                persistSession: true,
-                autoRefreshToken: true
+                persistSession: isCloudAuthEnabled(),
+                autoRefreshToken: isCloudAuthEnabled()
+            },
+            global: {
+                headers: {
+                    'x-edit-token': editToken
+                }
             }
         });
     }
 
     window.addEventListener('online', () => {
-        if (cloudState.hasPendingSync && cloudState.client && cloudState.user && isOrganizerAccountActive()) {
+        const canPush = isCloudAuthEnabled()
+            ? (cloudState.client && cloudState.user && isOrganizerAccountActive())
+            : (cloudState.client && cloudState.shareCode);
+        if (cloudState.hasPendingSync && canPush) {
             pushTournamentToCloudNow();
         }
         updateCloudHeaderUI();
     });
 
     window.addEventListener('offline', () => {
-        if (cloudState.user) {
+        if (cloudState.user || cloudState.shareCode) {
             cloudState.syncStatus = 'offline';
             updateCloudHeaderUI();
         }
@@ -147,6 +170,12 @@ async function initCloud() {
     if (viewerCode) {
         await startCloudViewerMode(viewerCode);
         return true;
+    }
+
+    if (!isCloudAuthEnabled()) {
+        updateCloudHeaderUI();
+        applyAuthGateUI();
+        return false;
     }
 
     if (cloudState.client) {
@@ -326,13 +355,19 @@ async function refreshOrganizerProfile() {
 
 function scheduleCloudSync() {
     if (cloudState.viewerMode) return;
-    if (!cloudState.client || !cloudState.user) return;
+    if (!cloudState.client) return;
     const hasStarted = !!(state.ind.started || state.dbl.started);
     if (!hasStarted) return;
 
-    if (!isOrganizerAccountActive()) {
-        cloudState.syncStatus = 'blocked';
-        updateCloudHeaderUI();
+    if (isCloudAuthEnabled()) {
+        if (!cloudState.user) return;
+        if (!isOrganizerAccountActive()) {
+            cloudState.syncStatus = 'blocked';
+            updateCloudHeaderUI();
+            return;
+        }
+    } else if (!cloudState.shareCode) {
+        // En modo libre, solo sincroniza automáticamente si ya se generó un Link/QR para este torneo
         return;
     }
 
@@ -352,18 +387,71 @@ function scheduleCloudSync() {
     }, 1000);
 }
 
+async function pushLiveShareToCloud(forceCreate = false) {
+    const editToken = ensureLiveEditToken();
+    const isNew = forceCreate || !cloudState.shareCode;
+    if (isNew) {
+        cloudState.shareCode = generateShareCode(6);
+    }
+
+    const basePayload = {
+        title: getCurrentTournamentTitleForCloud(state),
+        mode: state.activeMode === 'doubles' ? 'doubles' : 'individual',
+        is_public: cloudState.isPublic,
+        data: JSON.parse(JSON.stringify(state))
+    };
+
+    try {
+        let res;
+        if (!isNew) {
+            res = await cloudState.client
+                .from('live_shares')
+                .update(basePayload)
+                .eq('share_code', cloudState.shareCode)
+                .select('share_code, is_public, updated_at')
+                .single();
+        } else {
+            res = await cloudState.client
+                .from('live_shares')
+                .insert({
+                    share_code: cloudState.shareCode,
+                    edit_token: editToken,
+                    ...basePayload
+                })
+                .select('share_code, is_public, updated_at')
+                .single();
+        }
+
+        if (res.error) {
+            if (!isNew && res.error.code === 'PGRST116') {
+                cloudState.shareCode = null;
+                return pushLiveShareToCloud(true);
+            }
+            cloudState.syncStatus = 'error';
+            updateCloudHeaderUI();
+            return { ok: false, reason: res.error.message || 'No se pudo publicar el link en vivo.' };
+        }
+
+        cloudState.shareCode = res.data.share_code;
+        cloudState.isPublic = res.data.is_public;
+        cloudState.lastSyncedAt = res.data.updated_at || new Date().toISOString();
+        cloudState.hasPendingSync = false;
+        cloudState.syncStatus = 'synced';
+        saveCloudMeta();
+        updateCloudHeaderUI();
+        return { ok: true, data: res.data };
+    } catch (e) {
+        cloudState.syncStatus = 'error';
+        cloudState.hasPendingSync = true;
+        updateCloudHeaderUI();
+        return { ok: false, reason: 'Error de red al publicar el link en vivo.' };
+    }
+}
+
 async function pushTournamentToCloudNow(forceCreate = false) {
     if (cloudState.viewerMode) return { ok: false, reason: 'Modo solo lectura.' };
     if (!cloudState.configured || !cloudState.client) {
         return { ok: false, reason: 'Supabase no está configurado en js/config.js.' };
-    }
-    if (!cloudState.user) {
-        return { ok: false, reason: 'Iniciá sesión para sincronizar el torneo.' };
-    }
-    if (!isOrganizerAccountActive()) {
-        cloudState.syncStatus = 'blocked';
-        updateCloudHeaderUI();
-        return { ok: false, reason: 'Tu cuenta no está activa o venció.' };
     }
     if (!navigator.onLine) {
         cloudState.hasPendingSync = true;
@@ -374,6 +462,19 @@ async function pushTournamentToCloudNow(forceCreate = false) {
 
     cloudState.syncStatus = 'syncing';
     updateCloudHeaderUI();
+
+    if (!isCloudAuthEnabled()) {
+        return pushLiveShareToCloud(forceCreate);
+    }
+
+    if (!cloudState.user) {
+        return { ok: false, reason: 'Iniciá sesión para sincronizar el torneo.' };
+    }
+    if (!isOrganizerAccountActive()) {
+        cloudState.syncStatus = 'blocked';
+        updateCloudHeaderUI();
+        return { ok: false, reason: 'Tu cuenta no está activa o venció.' };
+    }
 
     if (!cloudState.shareCode || forceCreate) {
         cloudState.shareCode = generateShareCode(6);
@@ -576,14 +677,32 @@ async function fetchAndRenderViewerTournament(shareCode, silentIfUnchanged = fal
     const bodyEl = document.getElementById('tv-body');
 
     try {
-        const { data, error } = await cloudState.client
-            .from('tournaments')
+        let data = null;
+        const primaryTable = isCloudAuthEnabled() ? 'tournaments' : 'live_shares';
+        const fallbackTable = isCloudAuthEnabled() ? 'live_shares' : 'tournaments';
+
+        const r1 = await cloudState.client
+            .from(primaryTable)
             .select('title, data, updated_at, is_public')
             .eq('share_code', shareCode)
             .eq('is_public', true)
-            .single();
+            .maybeSingle();
 
-        if (error || !data || !data.data) {
+        if (r1.data && r1.data.data) {
+            data = r1.data;
+        } else {
+            const r2 = await cloudState.client
+                .from(fallbackTable)
+                .select('title, data, updated_at, is_public')
+                .eq('share_code', shareCode)
+                .eq('is_public', true)
+                .maybeSingle();
+            if (r2.data && r2.data.data) {
+                data = r2.data;
+            }
+        }
+
+        if (!data || !data.data) {
             if (silentIfUnchanged && cloudState.viewerLastUpdatedAt) return;
             if (titleEl) titleEl.textContent = 'Torneo no disponible';
             if (subEl) subEl.textContent = `Código: ${shareCode}`;
@@ -622,31 +741,25 @@ async function fetchAndRenderViewerTournament(shareCode, silentIfUnchanged = fal
 
 function subscribeViewerRealtime(shareCode) {
     if (!cloudState.client || cloudState.viewerChannel) return;
+    const handleRealtimePayload = (payload) => {
+        if (payload && payload.new && payload.new.is_public && payload.new.data) {
+            applyParsedState(payload.new.data);
+            tvModeActive = true;
+            renderTvModeContent();
+            const subEl = document.getElementById('tv-subtitle');
+            if (subEl && payload.new.updated_at) {
+                const stamp = new Date(payload.new.updated_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+                subEl.textContent = `${subEl.textContent} • EN VIVO (${stamp})`;
+            }
+        } else if (payload && payload.new && payload.new.is_public === false) {
+            fetchAndRenderViewerTournament(shareCode);
+        }
+    };
+
     cloudState.viewerChannel = cloudState.client
         .channel(`live-tournament-${shareCode}`)
-        .on(
-            'postgres_changes',
-            {
-                event: 'UPDATE',
-                schema: 'public',
-                table: 'tournaments',
-                filter: `share_code=eq.${shareCode}`
-            },
-            (payload) => {
-                if (payload && payload.new && payload.new.is_public && payload.new.data) {
-                    applyParsedState(payload.new.data);
-                    tvModeActive = true;
-                    renderTvModeContent();
-                    const subEl = document.getElementById('tv-subtitle');
-                    if (subEl && payload.new.updated_at) {
-                        const stamp = new Date(payload.new.updated_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-                        subEl.textContent = `${subEl.textContent} • EN VIVO (${stamp})`;
-                    }
-                } else if (payload && payload.new && payload.new.is_public === false) {
-                    fetchAndRenderViewerTournament(shareCode);
-                }
-            }
-        )
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'live_shares', filter: `share_code=eq.${shareCode}` }, handleRealtimePayload)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tournaments', filter: `share_code=eq.${shareCode}` }, handleRealtimePayload)
         .subscribe();
 }
 
@@ -715,15 +828,16 @@ async function handleCloudSignOut() {
 // ============================================================================
 function updateCloudHeaderUI() {
     const authEnabled = isCloudAuthEnabled();
+    const showLiveShare = authEnabled || cloudState.configured;
     const accountBtn = document.getElementById('btn-cloud-account');
     const liveDesktopBtn = document.getElementById('btn-live-share-desktop');
     const liveMobileBtn = document.getElementById('btn-live-share-mobile');
     if (accountBtn) accountBtn.classList.toggle('hidden', !authEnabled);
     if (liveDesktopBtn) {
-        liveDesktopBtn.classList.toggle('lg:flex', authEnabled);
+        liveDesktopBtn.classList.toggle('lg:flex', showLiveShare);
         liveDesktopBtn.classList.toggle('hidden', true);
     }
-    if (liveMobileBtn) liveMobileBtn.classList.toggle('hidden', !authEnabled);
+    if (liveMobileBtn) liveMobileBtn.classList.toggle('hidden', !showLiveShare);
 
     const btnLabel = document.getElementById('btn-cloud-account-label');
     const btnDot = document.getElementById('btn-cloud-status-dot');
@@ -750,9 +864,10 @@ function updateCloudHeaderUI() {
     }
 
     if (saveBadge && (state.ind.started || state.dbl.started)) {
-        if (cloudState.user && cloudState.syncStatus === 'synced') {
+        const hasCloudLive = cloudState.shareCode && (cloudState.user || !isCloudAuthEnabled());
+        if (hasCloudLive && cloudState.syncStatus === 'synced') {
             saveBadge.innerHTML = '<i class="fa-solid fa-cloud-check mr-1"></i>En vivo';
-        } else if (cloudState.user && cloudState.syncStatus === 'syncing') {
+        } else if (hasCloudLive && cloudState.syncStatus === 'syncing') {
             saveBadge.innerHTML = '<i class="fa-solid fa-rotate fa-spin mr-1"></i>Sincronizando';
         } else {
             saveBadge.innerHTML = '<i class="fa-solid fa-hard-drive mr-1"></i>Guardado local';
@@ -904,11 +1019,14 @@ async function openLiveShareModal() {
     const modal = document.getElementById('live-share-modal');
     if (!modal) return;
 
-    if (!cloudState.configured || !cloudState.user || !isOrganizerAccountActive()) {
+    if (!cloudState.configured) {
+        showToast('Configurá Supabase en js/config.js para usar links en vivo.');
+        return;
+    }
+
+    if (isCloudAuthEnabled() && (!cloudState.user || !isOrganizerAccountActive())) {
         openCloudModal();
-        showToast(!cloudState.configured
-            ? 'Configurá Supabase en js/config.js para usar links en vivo.'
-            : (!cloudState.user ? 'Iniciá sesión para publicar tu link en vivo.' : 'Tu cuenta necesita estar activa para publicar.'));
+        showToast(!cloudState.user ? 'Iniciá sesión para publicar tu link en vivo.' : 'Tu cuenta necesita estar activa para publicar.');
         return;
     }
 
@@ -922,7 +1040,12 @@ async function openLiveShareModal() {
     syncBodyScrollLock();
     renderLiveShareModal();
 
-    if (!cloudState.activeTournamentId || cloudState.hasPendingSync) {
+    if (isCloudAuthEnabled()) {
+        if (!cloudState.activeTournamentId || cloudState.hasPendingSync) {
+            await pushTournamentToCloudNow();
+            renderLiveShareModal();
+        }
+    } else if (!cloudState.shareCode || cloudState.hasPendingSync || cloudState.syncStatus !== 'synced') {
         await pushTournamentToCloudNow();
         renderLiveShareModal();
     }
