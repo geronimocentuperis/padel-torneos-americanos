@@ -113,6 +113,12 @@ async function initCloud() {
     const params = new URLSearchParams(window.location.search);
     const viewerCode = (params.get('t') || '').trim().toUpperCase();
 
+    if (!viewerCode && !isCloudAuthEnabled()) {
+        updateCloudHeaderUI();
+        applyAuthGateUI();
+        return false;
+    }
+
     cloudState.configured = isCloudConfigured();
     if (cloudState.configured) {
         const cfg = window.PADEL_CLOUD_CONFIG;
@@ -141,12 +147,6 @@ async function initCloud() {
     if (viewerCode) {
         await startCloudViewerMode(viewerCode);
         return true;
-    }
-
-    if (!isCloudAuthEnabled()) {
-        updateCloudHeaderUI();
-        applyAuthGateUI();
-        return false;
     }
 
     if (cloudState.client) {
