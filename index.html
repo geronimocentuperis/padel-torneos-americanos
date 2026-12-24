@@ -44,7 +44,7 @@
 
             <!-- Botón cuenta organizador + instalar PWA -->
             <div class="flex items-center gap-2 shrink-0">
-                <button id="btn-cloud-account" type="button" onclick="openCloudModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0" title="Cuenta de organizador y sincronización en la nube">
+                <button id="btn-cloud-account" type="button" onclick="openCloudModal()" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0" title="Cuenta de organizador y sincronización en la nube">
                     <span id="btn-cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
                     <i class="fa-solid fa-cloud text-sky-400"></i>
                     <span id="btn-cloud-account-label">Cuenta</span>
@@ -62,7 +62,7 @@
                     <i class="fa-solid fa-stopwatch text-sky-400"></i>
                     <span>Timer</span>
                 </button>
-                <button onclick="openLiveShareModal()" class="hidden lg:flex px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-xs sm:text-sm font-semibold items-center gap-2 transition active:scale-95 cursor-pointer" title="Compartir link en vivo y QR para jugadores">
+                <button id="btn-live-share-desktop" onclick="openLiveShareModal()" class="hidden px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-xs sm:text-sm font-semibold items-center gap-2 transition active:scale-95 cursor-pointer" title="Compartir link en vivo y QR para jugadores">
                     <i class="fa-solid fa-tower-broadcast text-indigo-300"></i>
                     <span>En Vivo</span>
                 </button>
@@ -102,7 +102,7 @@
                         <button type="button" onclick="closeHeaderMoreMenu();toggleTimerBar()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">
                             <i class="fa-solid fa-stopwatch text-sky-400 w-4 text-center"></i> Temporizador
                         </button>
-                        <button type="button" onclick="closeHeaderMoreMenu();openLiveShareModal()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-indigo-200 flex items-center gap-2.5 cursor-pointer">
+                        <button id="btn-live-share-mobile" type="button" onclick="closeHeaderMoreMenu();openLiveShareModal()" class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-indigo-200 flex items-center gap-2.5 cursor-pointer">
                             <i class="fa-solid fa-tower-broadcast text-indigo-300 w-4 text-center"></i> Link en vivo / QR
                         </button>
                         <button type="button" onclick="closeHeaderMoreMenu();enterTvMode()" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-semibold text-slate-200 flex items-center gap-2.5 cursor-pointer">

@@ -59,6 +59,11 @@ function clearCloudTournamentLink() {
     updateCloudHeaderUI();
 }
 
+function isCloudAuthEnabled() {
+    const cfg = window.PADEL_CLOUD_CONFIG || {};
+    return cfg.authEnabled === true;
+}
+
 function isCloudConfigured() {
     const cfg = window.PADEL_CLOUD_CONFIG || {};
     return !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase && typeof window.supabase.createClient === 'function');
@@ -138,6 +143,12 @@ async function initCloud() {
         return true;
     }
 
+    if (!isCloudAuthEnabled()) {
+        updateCloudHeaderUI();
+        applyAuthGateUI();
+        return false;
+    }
+
     if (cloudState.client) {
         try {
             const { data } = await cloudState.client.auth.getSession();
@@ -190,7 +201,7 @@ function toggleGateAuthMode() {
 }
 
 function shouldShowLoginGate() {
-    return !cloudState.viewerMode && cloudState.configured && !cloudState.user;
+    return isCloudAuthEnabled() && !cloudState.viewerMode && cloudState.configured && !cloudState.user;
 }
 
 function applyAuthGateUI() {
@@ -703,6 +714,17 @@ async function handleCloudSignOut() {
 // UI: HEADER, MODAL DE CUENTA Y MODAL DE LINK EN VIVO / QR
 // ============================================================================
 function updateCloudHeaderUI() {
+    const authEnabled = isCloudAuthEnabled();
+    const accountBtn = document.getElementById('btn-cloud-account');
+    const liveDesktopBtn = document.getElementById('btn-live-share-desktop');
+    const liveMobileBtn = document.getElementById('btn-live-share-mobile');
+    if (accountBtn) accountBtn.classList.toggle('hidden', !authEnabled);
+    if (liveDesktopBtn) {
+        liveDesktopBtn.classList.toggle('lg:flex', authEnabled);
+        liveDesktopBtn.classList.toggle('hidden', true);
+    }
+    if (liveMobileBtn) liveMobileBtn.classList.toggle('hidden', !authEnabled);
+
     const btnLabel = document.getElementById('btn-cloud-account-label');
     const btnDot = document.getElementById('btn-cloud-status-dot');
     const saveBadge = document.getElementById('save-indicator');
