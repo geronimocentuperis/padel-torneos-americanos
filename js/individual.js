@@ -483,10 +483,21 @@ function renderIndCourtsAndWaiting() {
     const maxC = getIndActiveCourtLimit();
     container.className = maxC === 1 ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-1 md:grid-cols-2 gap-3.5';
     const html = [];
+    const hasPending = state.ind.matches.some(x => x.status === 'PENDING');
+    const otherPlaying = state.ind.matches.some(x => x.status === 'PLAYING');
     for (let c = 1; c <= maxC; c++) {
         const m = state.ind.matches.find(x => x.status === 'PLAYING' && x.court === c);
         if (!m) {
-            html.push(`<div class="rounded-xl bg-padel-dark/70 border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">Cancha ${c} Libre</div>`);
+            if (hasPending && otherPlaying) {
+                html.push(`
+                    <div class="rounded-xl bg-padel-dark/70 border border-dashed border-slate-700 p-4 flex flex-col items-center justify-center text-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-300"><i class="fa-regular fa-clock mr-1.5 text-amber-400"></i>Cancha ${c} Libre</span>
+                        <span class="text-[11px] text-slate-400">Esperando cierre de la otra cancha para rotar sin repetir rivales</span>
+                    </div>
+                `);
+            } else {
+                html.push(`<div class="rounded-xl bg-padel-dark/70 border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">Cancha ${c} Libre</div>`);
+            }
             continue;
         }
         const draft = indScoreDrafts[m.id] || {
@@ -523,16 +534,20 @@ function renderIndCourtsAndWaiting() {
     container.innerHTML = html.join('');
 
     const metrics = getIndMetrics();
+    const doneCount = state.ind.matches.filter(x => x.status === 'DONE').length;
     const waiting = state.ind.players.map((name, idx) => ({ idx, name, pj: metrics.gamesPlayed[idx], seq: metrics.lastFinishedSeq[idx] }))
         .filter(p => !metrics.inCourt[p.idx]).sort((a, b) => a.pj - b.pj || a.seq - b.seq);
     const box = document.getElementById('ind-waiting-players-box');
     const list = document.getElementById('ind-waiting-players-list');
     box.classList.toggle('hidden', waiting.length === 0);
-    list.innerHTML = waiting.map((p, idx) => `
+    list.innerHTML = waiting.map((p, idx) => {
+        const rested = p.seq > 0 && (doneCount - p.seq) >= 2;
+        return `
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${idx < 4 ? 'bg-amber-400/15 text-amber-200 border border-amber-400/30' : 'bg-slate-800 text-slate-300 border border-slate-700'}">
-            <span class="text-[10px] font-black">${idx + 1}°</span> ${escapeHtml(p.name)} <span class="text-[10px] text-slate-400">(${p.pj} PJ)</span>
+            <span class="text-[10px] font-black">${idx + 1}°</span> ${escapeHtml(p.name)} <span class="text-[10px] text-slate-400">(${p.pj} PJ)</span>${rested ? '<span class="text-[10px] font-bold text-emerald-300">• Descansó</span>' : ''}
         </span>
-    `).join('');
+    `;
+    }).join('');
 }
 
 function handleIndDraftScore(matchId, side, inputEl) {
@@ -710,9 +725,16 @@ function renderIndStandings() {
     const tbody = document.getElementById('ind-standings-tbody');
     tbody.innerHTML = calculateIndStandings().map((p, i) => {
         const difStr = p.dif > 0 ? `+${p.dif}` : `${p.dif}`;
+        const posBadgeClass = i === 0
+            ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 font-black text-xs'
+            : i === 1
+                ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-700 text-slate-200 border border-slate-500 font-black text-xs'
+                : i === 2
+                    ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-black text-xs'
+                    : 'font-bold text-xs text-slate-400';
         return `
-            <tr onclick="openIndPlayerDetailModal(${p.idx})" class="hover:bg-slate-800/60 transition cursor-pointer" title="Ver detalle de ${escapeHtml(p.name)}">
-                <td class="py-2.5 pl-3 pr-1 text-center font-bold text-xs text-slate-400">${i + 1}</td>
+            <tr onclick="openIndPlayerDetailModal(${p.idx})" class="hover:bg-slate-800/60 transition cursor-pointer ${i === 0 ? 'bg-slate-800/30' : ''}" title="Ver detalle de ${escapeHtml(p.name)}">
+                <td class="py-2.5 pl-3 pr-1 text-center"><span class="${posBadgeClass}">${i + 1}</span></td>
                 <td class="py-2.5 px-2 font-bold text-white truncate max-w-[120px]">
                     <span class="inline-flex items-center gap-1.5">
                         <span class="truncate">${escapeHtml(p.name)}</span>
