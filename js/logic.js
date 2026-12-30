@@ -60,13 +60,12 @@
         return bestResult;
     }
 
-    function pairDisjointPairs(pairPool, opponentCount) {
+    function pairDisjointPairs(pairPool, opponentCount, maxOpp = Infinity, maxSteps = 50000) {
         const totalTarget = pairPool.length / 2;
         let steps = 0;
-        const MAX_STEPS = 50000;
 
         function solve(rem, acc) {
-            if (++steps > MAX_STEPS) return null;
+            if (++steps > maxSteps) return null;
             if (rem.length === 0) return acc;
             let minOpts = Infinity;
             let pivotIdx = 0;
@@ -76,7 +75,11 @@
                 for (let j = 0; j < rem.length; j++) {
                     if (i === j) continue;
                     const [c, d] = rem[j];
-                    if (c !== a && c !== b && d !== a && d !== b) opts++;
+                    if (c !== a && c !== b && d !== a && d !== b &&
+                        opponentCount[a][c] < maxOpp && opponentCount[a][d] < maxOpp &&
+                        opponentCount[b][c] < maxOpp && opponentCount[b][d] < maxOpp) {
+                        opts++;
+                    }
                 }
                 if (opts < minOpts) {
                     minOpts = opts;
@@ -90,10 +93,15 @@
                 if (j === pivotIdx) continue;
                 const cand = rem[j];
                 if (!cand.includes(pivot[0]) && !cand.includes(pivot[1])) {
+                    if (opponentCount[pivot[0]][cand[0]] >= maxOpp || opponentCount[pivot[0]][cand[1]] >= maxOpp ||
+                        opponentCount[pivot[1]][cand[0]] >= maxOpp || opponentCount[pivot[1]][cand[1]] >= maxOpp) {
+                        continue;
+                    }
                     let pen = 0;
                     for (const p1 of pivot) {
                         for (const p2 of cand) {
-                            pen += opponentCount[p1][p2];
+                            const o = opponentCount[p1][p2];
+                            pen += o * o * 100 + o;
                         }
                     }
                     cands.push({ idx: j, cand, pen });
@@ -137,17 +145,101 @@
         return [];
     }
 
+    function getMaxOpponentCap(numPlayers, totalMatches) {
+        if (numPlayers === 6) return 4;
+        if (numPlayers === 10 && totalMatches >= 25) return 3;
+        return 2;
+    }
+
+    function optimizePoolOpponents(n, matches, targetCap) {
+        const opp = Array.from({ length: n }, () => Array(n).fill(0));
+        for (const m of matches) {
+            for (const a of m.teamA) {
+                for (const b of m.teamB) {
+                    opp[a][b]++;
+                    opp[b][a]++;
+                }
+            }
+        }
+
+        const trySwap = (m1, side1, m2, side2, allowEqual = false) => {
+            const a1 = side1 === 'B' ? m1.teamA : m1.teamB;
+            const b1 = side1 === 'B' ? m1.teamB : m1.teamA;
+            const a2 = side2 === 'B' ? m2.teamA : m2.teamB;
+            const b2 = side2 === 'B' ? m2.teamB : m2.teamA;
+            if (a1.some(p => b2.includes(p)) || a2.some(p => b1.includes(p))) return false;
+            const pairs = new Set();
+            const add = (t1, t2) => {
+                for (const x of t1) for (const y of t2) pairs.add(x < y ? x * 32 + y : y * 32 + x);
+            };
+            add(a1, b1); add(a2, b2); add(a1, b2); add(a2, b1);
+            let before = 0;
+            for (const k of pairs) {
+                const x = k >> 5, y = k & 31;
+                before += opp[x][y] ** 6;
+            }
+            for (const x of a1) for (const y of b1) { opp[x][y]--; opp[y][x]--; }
+            for (const x of a2) for (const y of b2) { opp[x][y]--; opp[y][x]--; }
+            for (const x of a1) for (const y of b2) { opp[x][y]++; opp[y][x]++; }
+            for (const x of a2) for (const y of b1) { opp[x][y]++; opp[y][x]++; }
+            let after = 0;
+            for (const k of pairs) {
+                const x = k >> 5, y = k & 31;
+                after += opp[x][y] ** 6;
+            }
+            if (after < before || (allowEqual && after === before)) {
+                if (side1 === 'B') m1.teamB = b2; else m1.teamA = b2;
+                if (side2 === 'B') m2.teamB = b1; else m2.teamA = b1;
+                return true;
+            }
+            for (const x of a1) for (const y of b2) { opp[x][y]--; opp[y][x]--; }
+            for (const x of a2) for (const y of b1) { opp[x][y]--; opp[y][x]--; }
+            for (const x of a1) for (const y of b1) { opp[x][y]++; opp[y][x]++; }
+            for (const x of a2) for (const y of b2) { opp[x][y]++; opp[y][x]++; }
+            return false;
+        };
+
+        const getMaxO = () => {
+            let mx = 0;
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    if (opp[i][j] > mx) mx = opp[i][j];
+                }
+            }
+            return mx;
+        };
+
+        for (let restart = 0; restart < 12; restart++) {
+            for (let pass = 0; pass < 35; pass++) {
+                let improved = false;
+                for (let i = 0; i < matches.length; i++) {
+                    for (let j = i + 1; j < matches.length; j++) {
+                        for (const s1 of ['B', 'A']) {
+                            for (const s2 of ['B', 'A']) {
+                                if (trySwap(matches[i], s1, matches[j], s2, false)) improved = true;
+                            }
+                        }
+                    }
+                }
+                if (!improved) break;
+            }
+            if (getMaxO() <= targetCap) break;
+            const hotIndices = [];
+            for (let i = 0; i < matches.length; i++) {
+                const m = matches[i];
+                if (m.teamA.some(a => m.teamB.some(b => opp[a][b] > targetCap))) hotIndices.push(i);
+            }
+            for (let k = 0; k < 6; k++) {
+                const i = hotIndices.length ? hotIndices[k % hotIndices.length] : Math.floor(Math.random() * matches.length);
+                const j = Math.floor(Math.random() * matches.length);
+                if (i !== j) trySwap(matches[i], 'B', matches[j], Math.random() < 0.5 ? 'B' : 'A', true);
+            }
+        }
+    }
+
     function buildBalancedMatchPool(numPlayers, options = {}) {
         const n = numPlayers;
         const mod = (x, m) => ((x % m) + m) % m;
-        const roundsOfPairs = [];
-        for (let r = 0; r < n - 1; r++) {
-            const pairs = [[n - 1, r]];
-            for (let k = 1; k < n / 2; k++) {
-                pairs.push([mod(r + k, n - 1), mod(r - k, n - 1)]);
-            }
-            roundsOfPairs.push(pairs);
-        }
         const allMatches = [];
         const opponentCount = Array.from({ length: n }, () => Array(n).fill(0));
         const registerMatch = (teamA, teamB) => {
@@ -170,30 +262,62 @@
             }
         };
 
-        if ((n / 2) % 2 === 0) {
+        // Whist(12) cíclico exacto: cada pareja juega 1 vez junta y se enfrenta exactamente 2 veces en contra.
+        if (n === 12) {
+            const baseRound = [
+                [[11, 0], [7, 10]],
+                [[1, 2], [4, 6]],
+                [[3, 8], [5, 9]]
+            ];
+            for (let r = 0; r < 11; r++) {
+                for (const [a, b] of baseRound) {
+                    registerMatch(
+                        a.map(x => (x === 11 ? 11 : mod(x + r, 11))),
+                        b.map(x => (x === 11 ? 11 : mod(x + r, 11)))
+                    );
+                }
+            }
+            return allMatches;
+        }
+
+        const roundsOfPairs = [];
+        for (let r = 0; r < n - 1; r++) {
+            const pairs = [[n - 1, r]];
+            for (let k = 1; k < n / 2; k++) {
+                pairs.push([mod(r + k, n - 1), mod(r - k, n - 1)]);
+            }
+            roundsOfPairs.push(pairs);
+        }
+
+        let pairPool;
+        if (n === 6) {
+            const base = roundsOfPairs.flat();
+            pairPool = [...base, ...base];
+        } else if (n === 10) {
+            const perPlayer10 = options.matchesPerPlayer10 === 10 ? 10 : 8;
+            pairPool = perPlayer10 === 10
+                ? [...roundsOfPairs.flat(), ...roundsOfPairs[0]]
+                : roundsOfPairs.slice(0, 8).flat();
+        } else {
+            pairPool = roundsOfPairs.flat();
+        }
+
+        const cap = getMaxOpponentCap(n, pairPool.length / 2);
+        let paired = pairDisjointPairs(pairPool, opponentCount, cap, 25000);
+        if (paired.length === 0) {
+            paired = pairDisjointPairs(pairPool, opponentCount, cap + 1, 25000);
+        }
+        if (paired.length === 0 && (n / 2) % 2 === 0) {
             for (let r = 0; r < roundsOfPairs.length; r++) {
                 const best = findBestRoundPairing(roundsOfPairs[r], opponentCount);
                 for (const [pA, pB] of best) registerMatch(pA, pB);
             }
-        } else {
-            let pairPool;
-            if (n === 6) {
-                const base = roundsOfPairs.flat();
-                pairPool = [...base, ...base];
-            } else if (n === 10) {
-                const perPlayer10 = options.matchesPerPlayer10 === 10 ? 10 : 8;
-                if (perPlayer10 === 10) {
-                    // 9 rondas (45 parejas) + 1 ronda completa extra (5 parejas) = 50 parejas = 25 partidos (10 PJ exactos c/u)
-                    pairPool = [...roundsOfPairs.flat(), ...roundsOfPairs[0]];
-                } else {
-                    // 8 rondas completas (40 parejas) = 20 partidos (8 PJ exactos c/u, sin repetir pareja)
-                    pairPool = roundsOfPairs.slice(0, 8).flat();
-                }
-            } else {
-                pairPool = roundsOfPairs.flat();
-            }
-            pairDisjointPairs(pairPool, opponentCount).forEach(m => registerMatch(m.teamA, m.teamB));
+            optimizePoolOpponents(n, allMatches, cap);
+            return allMatches;
         }
+
+        paired.forEach(m => registerMatch(m.teamA, m.teamB));
+        optimizePoolOpponents(n, allMatches, cap);
         return allMatches;
     }
 
@@ -294,11 +418,12 @@
                 s -= metrics.consecCount[p] * 160;
             }
         }
-        // 4. Penalización suave por repetir rivales
+        // 4. Penalización cuadrática fuerte por repetir rivales
         if (metrics.opponentCount) {
             for (const a of match.teamA) {
                 for (const b of match.teamB) {
-                    s -= (metrics.opponentCount[a][b] || 0) * 55;
+                    const o = metrics.opponentCount[a][b] || 0;
+                    s -= o * o * 400 + o * 100;
                 }
             }
         }
@@ -313,6 +438,7 @@
 
     function assignIndFreeCourts(players, matches, maxCourts, options = {}) {
         const { targetCourts = null, excludeKey = null } = options;
+        const n = players.length;
         const freeCourts = [];
         const courtsToCheck = Array.isArray(targetCourts)
             ? targetCourts
@@ -327,16 +453,101 @@
 
         const assigned = [];
         const doneCount = matches.filter(m => m.status === 'DONE').length;
+        const cap = getMaxOpponentCap(n, matches.length);
+
+        const exceedsCap = (oppMatrix, tA, tB, limit) => {
+            for (const a of tA) {
+                for (const b of tB) {
+                    if ((oppMatrix[a][b] || 0) >= limit) return true;
+                }
+            }
+            return false;
+        };
 
         for (const court of freeCourts) {
             const pendingMatches = matches.filter(m => m.status === 'PENDING');
             if (pendingMatches.length === 0) break;
 
             const metrics = getIndPlayerMetrics(players, matches);
-            const pairPool = [];
-            for (const m of pendingMatches) {
-                pairPool.push(m.teamA, m.teamB);
+            const totalOpp = Array.from({ length: n }, () => Array(n).fill(0));
+            for (const m of matches) {
+                for (const a of m.teamA) {
+                    for (const b of m.teamB) {
+                        totalOpp[a][b]++;
+                        totalOpp[b][a]++;
+                    }
+                }
             }
+
+            // 1. Evaluar partidos PENDING directos que respeten el tope de rivales
+            let bestDirect = null;
+            let bestDirectSc = -Infinity;
+            let bestAnyDirect = null;
+            let bestAnyDirectSc = -Infinity;
+            for (const m of pendingMatches) {
+                if (excludeKey && getMatchPairKey(m.teamA, m.teamB) === excludeKey) continue;
+                const sc = scoreIndCandidate(m, metrics, doneCount + 1);
+                if (sc > bestAnyDirectSc) {
+                    bestAnyDirectSc = sc;
+                    bestAnyDirect = m;
+                }
+                if (!exceedsCap(metrics.opponentCount, m.teamA, m.teamB, cap) && sc > bestDirectSc) {
+                    bestDirectSc = sc;
+                    bestDirect = m;
+                }
+            }
+
+            // 2. Evaluar un swap 2-opt entre partidos PENDING manteniendo totalOpp <= cap en todo el torneo
+            let bestSwap = null;
+            let bestSwapSc = bestDirectSc;
+            for (let i = 0; i < pendingMatches.length; i++) {
+                for (let j = i + 1; j < pendingMatches.length; j++) {
+                    const m1 = pendingMatches[i];
+                    const m2 = pendingMatches[j];
+                    for (const [s1, s2] of [['B', 'B'], ['B', 'A'], ['A', 'B'], ['A', 'A']]) {
+                        const a1 = s1 === 'B' ? m1.teamA : m1.teamB;
+                        const b1 = s1 === 'B' ? m1.teamB : m1.teamA;
+                        const a2 = s2 === 'B' ? m2.teamA : m2.teamB;
+                        const b2 = s2 === 'B' ? m2.teamB : m2.teamA;
+                        if (a1.some(p => b2.includes(p)) || a2.some(p => b1.includes(p))) continue;
+
+                        let violates = false;
+                        for (const x of a1) for (const y of b2) if (totalOpp[x][y] + 1 > cap) violates = true;
+                        for (const x of a2) for (const y of b1) if (totalOpp[x][y] + 1 > cap) violates = true;
+                        if (violates) continue;
+
+                        const sc1 = (excludeKey && getMatchPairKey(a1, b2) === excludeKey) ? -Infinity : scoreIndCandidate({ teamA: a1, teamB: b2 }, metrics, doneCount + 1);
+                        const sc2 = (excludeKey && getMatchPairKey(a2, b1) === excludeKey) ? -Infinity : scoreIndCandidate({ teamA: a2, teamB: b1 }, metrics, doneCount + 1);
+                        const topSc = Math.max(sc1, sc2);
+                        if (topSc > bestSwapSc) {
+                            bestSwapSc = topSc;
+                            bestSwap = { m1, m2, s1, s2, b2, b1, pickFirst: sc1 >= sc2 };
+                        }
+                    }
+                }
+            }
+
+            if (bestSwap) {
+                const { m1, m2, s1, s2, b2, b1, pickFirst } = bestSwap;
+                if (s1 === 'B') m1.teamB = b2; else m1.teamA = b2;
+                if (s2 === 'B') m2.teamB = b1; else m2.teamA = b1;
+                const chosen = pickFirst ? m1 : m2;
+                chosen.status = 'PLAYING';
+                chosen.court = court;
+                assigned.push(chosen);
+                continue;
+            }
+
+            if (bestDirect) {
+                bestDirect.status = 'PLAYING';
+                bestDirect.court = court;
+                assigned.push(bestDirect);
+                continue;
+            }
+
+            // 3. Re-emparejamiento estricto bajo cap si ningún partido directo/swap quedó libre
+            const pairPool = [];
+            for (const m of pendingMatches) pairPool.push(m.teamA, m.teamB);
 
             const cands = [];
             for (let i = 0; i < pairPool.length; i++) {
@@ -347,18 +558,18 @@
                     if (metrics.inCourt[pB[0]] || metrics.inCourt[pB[1]]) continue;
                     if (pB[0] === pA[0] || pB[0] === pA[1] || pB[1] === pA[0] || pB[1] === pA[1]) continue;
                     if (excludeKey && getMatchPairKey(pA, pB) === excludeKey) continue;
+                    if (exceedsCap(metrics.opponentCount, pA, pB, cap)) continue;
                     const sc = scoreIndCandidate({ teamA: pA, teamB: pB }, metrics, doneCount + 1);
                     cands.push({ i, j, teamA: pA, teamB: pB, sc });
                 }
             }
-            if (cands.length === 0) break;
             cands.sort((a, b) => b.sc - a.sc);
 
             let chosen = null;
             let remainingPaired = null;
             const oppBase = metrics.opponentCount.map(r => [...r]);
 
-            for (let idx = 0; idx < Math.min(cands.length, 32); idx++) {
+            for (let idx = 0; idx < Math.min(cands.length, 16); idx++) {
                 const c = cands[idx];
                 const restPool = pairPool.filter((_, k) => k !== c.i && k !== c.j);
                 if (restPool.length === 0) {
@@ -373,7 +584,7 @@
                         oppCopy[b][a]++;
                     }
                 }
-                const solved = pairDisjointPairs(restPool, oppCopy);
+                const solved = pairDisjointPairs(restPool, oppCopy, cap, 500);
                 if (solved && solved.length === restPool.length / 2) {
                     chosen = c;
                     remainingPaired = solved;
@@ -381,18 +592,27 @@
                 }
             }
 
-            if (!chosen) break;
+            if (chosen) {
+                const firstSlot = pendingMatches[0];
+                firstSlot.teamA = chosen.teamA;
+                firstSlot.teamB = chosen.teamB;
+                firstSlot.status = 'PLAYING';
+                firstSlot.court = court;
+                assigned.push(firstSlot);
 
-            const firstSlot = pendingMatches[0];
-            firstSlot.teamA = chosen.teamA;
-            firstSlot.teamB = chosen.teamB;
-            firstSlot.status = 'PLAYING';
-            firstSlot.court = court;
-            assigned.push(firstSlot);
+                for (let k = 0; k < remainingPaired.length; k++) {
+                    pendingMatches[k + 1].teamA = remainingPaired[k].teamA;
+                    pendingMatches[k + 1].teamB = remainingPaired[k].teamB;
+                }
+                continue;
+            }
 
-            for (let k = 0; k < remainingPaired.length; k++) {
-                pendingMatches[k + 1].teamA = remainingPaired[k].teamA;
-                pendingMatches[k + 1].teamB = remainingPaired[k].teamB;
+            // 4. Solo si NO hay ninguna otra cancha jugando, evitar bloqueo total usando el mejor partido disponible
+            const anyPlaying = matches.some(m => m.status === 'PLAYING');
+            if (!anyPlaying && bestAnyDirect) {
+                bestAnyDirect.status = 'PLAYING';
+                bestAnyDirect.court = court;
+                assigned.push(bestAnyDirect);
             }
         }
 
@@ -989,6 +1209,7 @@
         parseIntOrDefault,
         shuffleArray,
         getIndMaxCourts,
+        getMaxOpponentCap,
         findBestRoundPairing,
         pairDisjointPairs,
         buildBalancedMatchPool,

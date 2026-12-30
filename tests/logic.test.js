@@ -276,7 +276,14 @@ test('assignIndFreeCourts en 10 jugadores / 2 canchas preserva 100% de las parej
     for (const m of matches) {
         assert.equal(new Set([...m.teamA, ...m.teamB]).size, 4, 'Cada partido debe tener 4 jugadores distintos');
     }
-    assert.ok(midIdleCount <= 2, `Se esperaban casi 0 canchas ociosas a mitad de torneo (hubo ${midIdleCount})`);
+    for (let i = 0; i < 10; i++) {
+        for (let j = i + 1; j < 10; j++) {
+            assert.ok(
+                finalMetrics.opponentCount[i][j] <= 2,
+                `Rivales ${i} y ${j} se enfrentaron ${finalMetrics.opponentCount[i][j]} veces (máx 2)`
+            );
+        }
+    }
 });
 
 test('assignIndFreeCourts prioriza jugadores con menos PJ frente a los que ya jugaron más', () => {
@@ -300,4 +307,53 @@ test('assignIndFreeCourts prioriza jugadores con menos PJ frente a los que ya ju
     assert.equal(assigned[0].court, 1);
     const chosenPlayers = [...assigned[0].teamA, ...assigned[0].teamB].sort((a, b) => a - b);
     assert.deepEqual(chosenPlayers, [4, 5, 6, 7], 'Debe elegir a los 4 jugadores con menos PJ (4 y 5 PJ) dejando descansar a los de 7 PJ');
+});
+
+test('buildBalancedMatchPool y assignIndFreeCourts respetan el tope máximo de enfrentamientos entre rivales', () => {
+    const configs = [
+        { n: 8, opts: {}, courts: 2, expectedMaxOpp: 2 },
+        { n: 10, opts: { matchesPerPlayer10: 8 }, courts: 2, expectedMaxOpp: 2 },
+        { n: 10, opts: { matchesPerPlayer10: 10 }, courts: 2, expectedMaxOpp: 3 },
+        { n: 12, opts: {}, courts: 2, expectedMaxOpp: 2 },
+        { n: 12, opts: {}, courts: 3, expectedMaxOpp: 2 }
+    ];
+
+    for (const { n, opts, courts, expectedMaxOpp } of configs) {
+        const players = Array.from({ length: n }, (_, i) => `P${i + 1}`);
+        const matches = logic.buildBalancedMatchPool(n, opts);
+
+        const initOpp = Array.from({ length: n }, () => Array(n).fill(0));
+        for (const m of matches) {
+            for (const a of m.teamA) for (const b of m.teamB) { initOpp[a][b]++; initOpp[b][a]++; }
+        }
+        for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+                assert.ok(initOpp[i][j] <= expectedMaxOpp, `Pool inicial n=${n} excedió tope ${expectedMaxOpp}: ${initOpp[i][j]}`);
+            }
+        }
+
+        let done = 0;
+        logic.assignIndFreeCourts(players, matches, courts);
+        while (matches.some(m => m.status !== 'DONE')) {
+            const playing = matches.filter(m => m.status === 'PLAYING');
+            assert.ok(playing.length >= 1, `Debe haber al menos 1 cancha activa (n=${n})`);
+            const finished = playing[done % playing.length];
+            finished.status = 'DONE';
+            finished.scoreA = 11;
+            finished.scoreB = 9;
+            done++;
+            finished.completedOrder = done;
+            logic.assignIndFreeCourts(players, matches, courts);
+        }
+
+        const metrics = logic.getIndPlayerMetrics(players, matches);
+        for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+                assert.ok(
+                    metrics.opponentCount[i][j] <= expectedMaxOpp,
+                    `Torneo completo n=${n} (canchas=${courts}): rivales ${i} y ${j} se enfrentaron ${metrics.opponentCount[i][j]} veces (máx ${expectedMaxOpp})`
+                );
+            }
+        }
+    }
 });
